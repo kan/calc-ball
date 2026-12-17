@@ -60,10 +60,3 @@ export function bubbleName(bubbles: BubbleSet, id: BubbleId): string {
     ? String(bubbles.numbers[id])
     : OPERATOR_NAMES[operatorOf(bubbles, id)];
 }
-
-/** The colour band of a number (DESIGN.md 9.1): 1–5, 6–15, 16–30, 31–60. */
-export function numberBand(value: number): 1 | 2 | 3 | 4 {
-  if (value <= 5) return 1;
-  if (value <= 15) return 2;
-  return value <= 30 ? 3 : 4;
-}

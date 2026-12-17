@@ -16,19 +16,7 @@
   --color-hint: #2c62c4;
   --color-focus: #2c62c4;
 
-  /* The bubbles (DESIGN.md 9.1): light, middle and edge of each. */
-  --band-1-light: #e4f9e6;
-  --band-1: #a5e0ae;
-  --band-1-edge: #6cbf7c;
-  --band-2-light: #e0f1ff;
-  --band-2: #9dd0f5;
-  --band-2-edge: #5fa8dc;
-  --band-3-light: #eee7ff;
-  --band-3: #c5b1f4;
-  --band-3-edge: #9579dc;
-  --band-4-light: #ffe4ee;
-  --band-4: #f7a6c3;
-  --band-4-edge: #dd6f98;
+  /* The operators (DESIGN.md 9.1); the numbers' are in number-colors.ts. */
   --operator-light: #ffe9c9;
   --operator: #ffb066;
   --operator-edge: #ff8a3d;
@@ -439,25 +427,32 @@ button.plain,
   z-index: 3;
 }
 
+/* One colour makes a ball: lit from the upper left, shaded at its edge. */
+.face,
+.confetti i {
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle at 36% 30%,
+      rgb(255 255 255 / var(--ball-shine, 60%)),
+      rgb(255 255 255 / 0%) 60%
+    ),
+    radial-gradient(
+      circle at 36% 30%,
+      rgb(var(--color-ink-rgb) / 0%) 62%,
+      rgb(var(--color-ink-rgb) / 28%)
+    ),
+    var(--ball);
+  /* All round, or the palest ones melt into the board. */
+  box-shadow: inset 0 0 calc(var(--size) * 0.1) rgb(var(--color-ink-rgb) / 45%);
+}
+
 .face {
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
-  border-radius: 50%;
-  background:
-    radial-gradient(
-      circle at 32% 24%,
-      rgb(255 255 255 / 95%) 0 7%,
-      transparent 13%
-    ),
-    radial-gradient(
-      circle at 36% 30%,
-      var(--light),
-      var(--middle) 62%,
-      var(--edge)
-    );
-  color: var(--color-ink);
+  color: var(--ball-ink, var(--color-ink));
   font-size: calc(var(--size) * 0.46);
   font-weight: 800;
   line-height: 1;
@@ -465,39 +460,16 @@ button.plain,
   transition: transform 0.14s ease-out;
 }
 
-.band-1 {
-  --light: var(--band-1-light);
-  --middle: var(--band-1);
-  --edge: var(--band-1-edge);
-}
-
-.band-2 {
-  --light: var(--band-2-light);
-  --middle: var(--band-2);
-  --edge: var(--band-2-edge);
-}
-
-.band-3 {
-  --light: var(--band-3-light);
-  --middle: var(--band-3);
-  --edge: var(--band-3-edge);
-}
-
-.band-4 {
-  --light: var(--band-4-light);
-  --middle: var(--band-4);
-  --edge: var(--band-4-edge);
-}
-
 /* An operator has a thick dark rim, besides its colour. */
-.operator {
-  --light: var(--operator-light);
-  --middle: var(--operator);
-  --edge: var(--operator-edge);
-}
-
 .operator .face {
   border: 3px solid var(--operator-line);
+  box-shadow: none;
+  background: radial-gradient(
+    circle at 36% 30%,
+    var(--operator-light),
+    var(--operator) 62%,
+    var(--operator-edge)
+  );
   color: var(--operator-line);
   font-size: calc(var(--size) * 0.62);
 }
@@ -886,13 +858,6 @@ button.plain,
   bottom: -30px;
   width: var(--size);
   height: var(--size);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 36% 30%,
-    var(--light),
-    var(--middle) 62%,
-    var(--edge)
-  );
   animation: rise 2.4s ease-out both;
 }
 

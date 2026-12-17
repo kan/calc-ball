@@ -4,6 +4,7 @@ import { onMounted, ref } from "vue";
 import { OPERATORS } from "../core/model";
 import UiIcon from "./UiIcon.vue";
 import { formatSeconds } from "./format";
+import { BALL_PALETTE, ballStyle } from "./number-colors";
 import { prefersReducedMotion } from "./reduced-motion";
 
 defineProps<{
@@ -27,8 +28,8 @@ onMounted(() => nextButton.value?.focus({ preventScroll: true }));
 const confetti = prefersReducedMotion()
   ? []
   : Array.from({ length: 28 }, (_, i) => ({
-      look: `band-${(i % 4) + 1}`,
       style: {
+        ...ballStyle(BALL_PALETTE[i % BALL_PALETTE.length]),
         left: `${Math.random() * 100}%`,
         "--size": `${8 + Math.random() * 14}px`,
         "--sway": `${Math.random() * 80 - 40}px`,
@@ -41,12 +42,7 @@ const confetti = prefersReducedMotion()
 <template>
   <div class="clear-overlay">
     <div class="confetti" aria-hidden="true">
-      <i
-        v-for="(piece, i) in confetti"
-        :key="i"
-        :class="piece.look"
-        :style="piece.style"
-      ></i>
+      <i v-for="(piece, i) in confetti" :key="i" :style="piece.style"></i>
     </div>
     <section class="clear-card" role="status" aria-labelledby="clear-title">
       <div class="clear-bubbles" aria-hidden="true">

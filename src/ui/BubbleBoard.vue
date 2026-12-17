@@ -26,7 +26,8 @@ import {
 import { type Selection, isSelected } from "../core/selection";
 import { type MotionLevel } from "../core/settings";
 import { BubbleMotion, type Point, bubbleAt } from "./bubble-motion";
-import { bubbleName, bubbleText, numberBand } from "./labels";
+import { bubbleName, bubbleText } from "./labels";
+import { ballStyle, numberColors } from "./number-colors";
 import { prefersReducedMotion } from "./reduced-motion";
 import { TapGesture } from "./tap-gesture";
 
@@ -75,16 +76,18 @@ const shown = computed(() =>
     id,
     text: bubbleText(props.bubbles, id),
     name: bubbleName(props.bubbles, id),
-    look: lookOf(id),
+    color: colorOf(id),
     selected: isSelected(props.selection, id),
     focused: props.focus.has(id),
   })),
 );
 
-function lookOf(id: BubbleId): string {
-  return isNumberBubble(props.bubbles, id)
-    ? `band-${numberBand(props.bubbles.numbers[id])}`
-    : "operator";
+const colors = computed(() => numberColors(props.bubbles.numbers));
+
+/** The colour of a number; undefined for an operator, which has its own. */
+function colorOf(id: BubbleId): Record<string, string> | undefined {
+  const color = colors.value.get(props.bubbles.numbers[id]);
+  return color && ballStyle(color);
 }
 
 function setElement(id: BubbleId, element: unknown): void {
@@ -307,8 +310,8 @@ onBeforeUnmount(() => {
       type="button"
       :class="[
         'bubble',
-        bubble.look,
         {
+          operator: !bubble.color,
           selected: bubble.selected,
           focused: bubble.focused,
           pressed: pressed === bubble.id,
@@ -318,19 +321,21 @@ onBeforeUnmount(() => {
       :aria-pressed="bubble.selected"
       @click="onClick(bubble.id)"
     >
-      <span class="face">{{ bubble.text }}</span>
+      <span class="face" :style="bubble.color">{{ bubble.text }}</span>
     </button>
     <span
       v-for="item in bursts"
       :key="`burst-${item.key}`"
-      :class="['bubble', 'burst', lookOf(item.id)]"
+      :class="['bubble', 'burst', { operator: !colorOf(item.id) }]"
       :style="{
         transform: `translate3d(${item.x}px, ${item.y}px, 0)`,
         '--size': `${item.size}px`,
       }"
       aria-hidden="true"
     >
-      <span class="face">{{ bubbleText(bubbles, item.id) }}</span>
+      <span class="face" :style="colorOf(item.id)">{{
+        bubbleText(bubbles, item.id)
+      }}</span>
     </span>
   </div>
 </template>
