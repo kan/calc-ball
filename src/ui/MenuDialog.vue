@@ -4,10 +4,8 @@
  * screen stays the board and a few buttons (DESIGN.md chapter 9).
  */
 import { nextTick, ref } from "vue";
-import { type PuzzleChoice } from "../core/choice";
-import { CURRENT_GENERATOR_VERSION, setCountOf } from "../core/generator";
-import { DIFFICULTIES, MODES, type Puzzle } from "../core/model";
-import { type PlayBoard } from "../core/play";
+import { type DifficultyChoice } from "../core/choice";
+import { type Puzzle } from "../core/model";
 import { type ResultHistory } from "../core/results";
 import { type SeedCode, parseSeedCode } from "../core/seed-code";
 import { MOTION_LEVELS, type Settings } from "../core/settings";
@@ -19,9 +17,7 @@ import UiIcon from "./UiIcon.vue";
 import { installOffer, promptInstall } from "./install";
 import {
   DIFFICULTY_CHOICE_LABELS,
-  DIFFICULTY_LABELS,
-  MODE_LABELS,
-  MODE_NOTES,
+  DIFFICULTY_CHOICE_NOTES,
   MOTION_LABELS,
 } from "./labels";
 import { useModalDialog } from "./modal-dialog";
@@ -38,7 +34,7 @@ export type MenuPage =
 
 const PAGE_TITLES: Readonly<Record<MenuPage, string>> = {
   top: "メニュー",
-  new: "難易度とモード",
+  new: "難易度",
   records: "成績",
   seed: "シード",
   settings: "設定",
@@ -47,20 +43,14 @@ const PAGE_TITLES: Readonly<Record<MenuPage, string>> = {
   about: "このゲームについて",
 };
 
-const sizeNote = DIFFICULTIES.map((level) => {
-  const sets = setCountOf(CURRENT_GENERATOR_VERSION, level);
-  return `${DIFFICULTY_LABELS[level]} ${sets * 3} 個`;
-}).join("、");
-
 const props = defineProps<{
   open: boolean;
   /** The page the menu opens at. */
   initialPage: MenuPage;
   puzzle?: Puzzle;
-  board: PlayBoard;
   seedCode: string;
   /** What the next puzzle is made as. */
-  choice: PuzzleChoice;
+  choice: DifficultyChoice;
   history: ResultHistory;
   currentPlayId?: string;
 }>();
@@ -69,14 +59,14 @@ const settings = defineModel<Settings>("settings", { required: true });
 
 const emit = defineEmits<{
   close: [];
-  newPuzzle: [choice: PuzzleChoice];
+  newPuzzle: [choice: DifficultyChoice];
   loadSeed: [code: SeedCode];
   tutorial: [];
 }>();
 
 const page = ref<MenuPage>("top");
 /** Picked on the page, and taken up only by its start button. */
-const draft = ref<PuzzleChoice>(props.choice);
+const draft = ref<DifficultyChoice>(props.choice);
 const seedInput = ref("");
 const seedError = ref("");
 const copied = ref("");
@@ -166,7 +156,7 @@ async function copySeed(): Promise<void> {
       <template v-if="page === 'top'">
         <nav class="menu-list" aria-label="メニュー">
           <button type="button" @click="page = 'new'">
-            <UiIcon name="difficulty" />難易度とモード
+            <UiIcon name="difficulty" />難易度
           </button>
           <button type="button" @click="page = 'records'">
             <UiIcon name="records" />成績
@@ -193,34 +183,16 @@ async function copySeed(): Promise<void> {
       </template>
 
       <section v-else-if="page === 'new'" class="menu-page">
-        <h3 id="choice-difficulty">難易度</h3>
-        <div class="tabs four" role="group" aria-labelledby="choice-difficulty">
+        <div class="choice-list" role="group" aria-labelledby="menu-title">
           <button
             v-for="(label, value) in DIFFICULTY_CHOICE_LABELS"
             :key="value"
             type="button"
-            :aria-pressed="value === draft.difficulty"
-            @click="draft = { ...draft, difficulty: value }"
-          >
-            {{ label }}
-          </button>
-        </div>
-        <p class="note">
-          バブルは{{
-            sizeNote
-          }}です。上級は、決め手になる組が少なく、読み違えやすい盤面です。
-        </p>
-        <h3 id="choice-mode">モード</h3>
-        <div class="choice-list" role="group" aria-labelledby="choice-mode">
-          <button
-            v-for="value in MODES"
-            :key="value"
-            type="button"
-            :aria-pressed="value === draft.mode"
-            @click="draft = { ...draft, mode: value }"
+            :aria-pressed="value === draft"
+            @click="draft = value"
           >
             <span
-              >{{ MODE_LABELS[value] }}<small>{{ MODE_NOTES[value] }}</small>
+              >{{ label }}<small>{{ DIFFICULTY_CHOICE_NOTES[value] }}</small>
             </span>
           </button>
         </div>
@@ -233,7 +205,6 @@ async function copySeed(): Promise<void> {
         <RecordsPanel
           :history="history"
           :difficulty="puzzle?.difficulty"
-          :mode="board.mode"
           :current-play-id="currentPlayId"
         />
       </section>
@@ -331,7 +302,7 @@ async function copySeed(): Promise<void> {
             組み合わせを間違えると、途中で消せなくなります。元に戻す操作は、何度使っても減点されません。
           </li>
           <li>
-            仮の答えモードでは、最初に作った式の答えが仮の目標になります。残っている「÷」の個数と大きい数が、答えを推理する手がかりです。
+            上級では、目標の数が隠れています。最初に作った式の答えが仮の目標になり、残っている「÷」の個数と大きい数が、本当の目標を推理する手がかりになります。
           </li>
           <li>
             時間は READY の OK

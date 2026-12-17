@@ -5,7 +5,7 @@
  * from the time and the hints kept here.
  */
 import { type Attempt, isCount, isPlayId, parseAttempt } from "./attempt";
-import { type Difficulty, type Mode, type Move, isMode } from "./model";
+import { type Difficulty, type Move } from "./model";
 import { encodeSeedCode, parseSavedSeedCode } from "./seed-code";
 import {
   type KeyValueStorage,
@@ -23,7 +23,6 @@ export interface PlayedPuzzle {
   readonly seedCode: string;
   readonly generatorVersion: string;
   readonly difficulty: Difficulty;
-  readonly mode: Mode;
 }
 
 /**
@@ -107,11 +106,6 @@ export function finishPlay(
 
 // --- records ------------------------------------------------------------------
 
-export interface RecordFilter {
-  readonly difficulty: Difficulty;
-  readonly mode: Mode;
-}
-
 export interface RecordSummary {
   /** Attempts in the history, cleared or not. */
   readonly plays: number;
@@ -124,18 +118,16 @@ export interface RecordSummary {
 
 function matching(
   history: ResultHistory,
-  { difficulty, mode }: RecordFilter,
+  difficulty: Difficulty,
 ): PlayResult[] {
-  return history.plays.filter(
-    (play) => play.difficulty === difficulty && play.mode === mode,
-  );
+  return history.plays.filter((play) => play.difficulty === difficulty);
 }
 
 export function summarize(
   history: ResultHistory,
-  filter: RecordFilter,
+  difficulty: Difficulty,
 ): RecordSummary {
-  const plays = matching(history, filter);
+  const plays = matching(history, difficulty);
   const clears = plays.filter(
     (play): play is CompletedPlay => play.status === "completed",
   );
@@ -161,10 +153,10 @@ export function summarize(
 /** The newest plays first. */
 export function recentPlays(
   history: ResultHistory,
-  filter: RecordFilter,
+  difficulty: Difficulty,
   limit: number,
 ): PlayResult[] {
-  return matching(history, filter)
+  return matching(history, difficulty)
     .sort((a, b) => b.startedAt - a.startedAt)
     .slice(0, limit);
 }
@@ -182,16 +174,13 @@ function isMoves(value: unknown): value is Move[] {
 
 function parsePlay(value: unknown): PlayResult | undefined {
   if (!isRecord(value)) return undefined;
-  const { mode, status, playId, startedAt } = value;
+  const { status, playId, startedAt } = value;
   const code = parseSavedSeedCode(value);
-  if (!code || !isMode(mode) || !isPlayId(playId) || !isCount(startedAt)) {
-    return undefined;
-  }
+  if (!code || !isPlayId(playId) || !isCount(startedAt)) return undefined;
   const puzzle = {
     seedCode: encodeSeedCode(code),
     generatorVersion: code.version,
     difficulty: code.difficulty,
-    mode,
   };
   if (status === "in-progress") {
     return { ...puzzle, status, playId, startedAt };

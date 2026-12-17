@@ -17,13 +17,13 @@ import {
   undo,
 } from "../src/core/play";
 import { hintText, nextHintLabel } from "../src/ui/hint-view";
-import { UNDECIDED, handMade, played } from "./helpers";
+import { UNDECIDED, handMade, hidden, played } from "./helpers";
 
 const puzzle = handMade(10, [7, 3, 13, 3, 40, 4, 5, 2], [1, 1, 1, 1]);
 
 describe("hints on a board that can be cleared", () => {
   it("looks at the large numbers first, then says why, then does it", () => {
-    const hint = findHint(puzzle, newBoard("normal"))!;
+    const hint = findHint(puzzle, newBoard())!;
     expect(hint).toMatchObject({
       kind: "technique",
       technique: { id: "ONLY_PARTNER", number: 40, largeNumber: true },
@@ -37,7 +37,7 @@ describe("hints on a board that can be cleared", () => {
   });
 
   it("falls back on the solver, without calling it a technique", () => {
-    const start = newBoard("normal");
+    const start = newBoard();
     const hint = findHint(UNDECIDED, start)!;
     if (hint.kind !== "solver") throw new Error(`Unexpected ${hint.kind}`);
     expect(hintText(hint, 1, 6)).toContain("定石だけで決まる組はありません");
@@ -46,8 +46,8 @@ describe("hints on a board that can be cleared", () => {
 
   it("clears every generated board when followed to the end", () => {
     for (let i = 0; i < 60; i += 1) {
-      const made = generatePuzzle(`hint-${i}`, "hard");
-      let board = newBoard("normal");
+      const made = generatePuzzle(`hint-${i}`, "normal");
+      let board = newBoard();
       while (!isCleared(made, board)) {
         const hint = findHint(made, board)!;
         if (hint.kind !== "technique" && hint.kind !== "solver") {
@@ -86,8 +86,8 @@ describe("hints on a dead board (DESIGN.md 11.2)", () => {
   });
 
   it("sends a wrong provisional target back to the start", () => {
-    const board = played(puzzle, [[7, "+", 2]], "provisional");
-    const hint = findHint(puzzle, board)!;
+    const board = played(hidden(puzzle), [[7, "+", 2]]);
+    const hint = findHint(hidden(puzzle), board)!;
     expect(hint).toEqual({ kind: "dead", undoCount: 1, wrongTarget: true });
     expect(applyHint(board, hint)).toEqual(restart(board));
     expect(nextHintLabel(hint, 2)).toBe("推理し直す");
@@ -96,27 +96,27 @@ describe("hints on a dead board (DESIGN.md 11.2)", () => {
   });
 
   it("tells a wrong order apart from a wrong provisional target", () => {
-    const board = played(wide, [[5, "+", 5]], "provisional");
-    expect(findHint(wide, board)).toMatchObject({
+    const board = played(hidden(wide), [[5, "+", 5]]);
+    expect(findHint(hidden(wide), board)).toMatchObject({
       undoCount: 1,
       wrongTarget: false,
     });
   });
 });
 
-describe("hints before the first set of the provisional mode", () => {
+describe("hints before the first set with the target hidden", () => {
   it("points at the ÷ and the largest numbers, never at the answer", () => {
-    const hint = findHint(puzzle, newBoard("provisional"))!;
+    const hint = findHint(hidden(puzzle), newBoard())!;
     expect(hint.kind).toBe("deduce");
     expect(lastStage(hint)).toBe(2);
     expect(hintFocus(puzzle, hint, 2)).toEqual([puzzle.numbers.indexOf(40)]);
     expect(nextHintLabel(hint, 2)).toBeUndefined();
-    expect(applyHint(newBoard("provisional"), hint)).toBeUndefined();
+    expect(applyHint(newBoard(), hint)).toBeUndefined();
   });
 
   it("points at nothing large where no ÷ is left", () => {
-    const none = handMade(10, [7, 3], [1, 0, 0, 0]);
-    const hint = findHint(none, newBoard("provisional"))!;
+    const none = hidden(handMade(10, [7, 3], [1, 0, 0, 0]));
+    const hint = findHint(none, newBoard())!;
     expect(hintFocus(none, hint, 2)).toEqual([]);
   });
 });

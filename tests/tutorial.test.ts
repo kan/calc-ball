@@ -23,7 +23,7 @@ import { MemoryStorage } from "./helpers";
 describe("the lesson", () => {
   it("clears its board, each step on the board the last one left", () => {
     expect(hasValidBubbles(TUTORIAL_PUZZLE)).toBe(true);
-    let board = newBoard("normal");
+    let board = newBoard();
     for (const step of TUTORIAL_STEPS) {
       if (step.action === "undo") board = undo(board);
       else if (step.action === "redo") board = redo(board);

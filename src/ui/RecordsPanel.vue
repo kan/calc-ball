@@ -1,10 +1,10 @@
 <script setup lang="ts">
-/** The records on this device, per mode and difficulty (DESIGN.md 15.1). */
+/** The records on this device, per difficulty (DESIGN.md 15.1). */
 import { computed, ref } from "vue";
-import { DIFFICULTIES, type Difficulty, MODES, type Mode } from "../core/model";
+import { DIFFICULTIES, type Difficulty, hidesTarget } from "../core/model";
 import { type ResultHistory, recentPlays, summarize } from "../core/results";
 import { formatPlayDate, formatSeconds } from "./format";
-import { DIFFICULTY_LABELS, MODE_LABELS } from "./labels";
+import { DIFFICULTY_LABELS } from "./labels";
 
 /** How many of the latest plays are listed. */
 const RECENT_LIMIT = 20;
@@ -13,20 +13,14 @@ const props = defineProps<{
   history: ResultHistory;
   /** The board on screen: the records open at it. */
   difficulty?: Difficulty;
-  mode?: Mode;
   /** The attempt on the board, listed as in play rather than unfinished. */
   currentPlayId?: string;
 }>();
 
 const difficulty = ref<Difficulty>(props.difficulty ?? "easy");
-const mode = ref<Mode>(props.mode ?? "normal");
-const filter = computed(() => ({
-  difficulty: difficulty.value,
-  mode: mode.value,
-}));
-const summary = computed(() => summarize(props.history, filter.value));
+const summary = computed(() => summarize(props.history, difficulty.value));
 const recent = computed(() =>
-  recentPlays(props.history, filter.value, RECENT_LIMIT),
+  recentPlays(props.history, difficulty.value, RECENT_LIMIT),
 );
 
 function average(value: number | undefined, format: (n: number) => string) {
@@ -36,17 +30,6 @@ function average(value: number | undefined, format: (n: number) => string) {
 
 <template>
   <div class="records">
-    <div class="tabs two" role="group" aria-label="モード">
-      <button
-        v-for="item in MODES"
-        :key="item"
-        type="button"
-        :aria-pressed="item === mode"
-        @click="mode = item"
-      >
-        {{ MODE_LABELS[item] }}
-      </button>
-    </div>
     <div class="tabs" role="group" aria-label="難易度">
       <button
         v-for="level in DIFFICULTIES"
@@ -83,7 +66,7 @@ function average(value: number | undefined, format: (n: number) => string) {
         <dd>{{ average(summary.averageHints, (n) => n.toFixed(1)) }}</dd>
       </div>
     </dl>
-    <p v-if="mode === 'provisional'" class="note">
+    <p v-if="hidesTarget(difficulty)" class="note">
       最短時間には、答えを見たクリアを含めません。
     </p>
 

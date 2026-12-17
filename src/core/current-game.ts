@@ -5,7 +5,7 @@
  */
 import { type Attempt, isCount, parseAttempt } from "./attempt";
 import { setCountOf } from "./generator";
-import { type Mode, type Move, type Puzzle, isMode, setCount } from "./model";
+import { type Move, type Puzzle, hidesTarget, setCount } from "./model";
 import { type PlayBoard, isCleared, provisionalTarget } from "./play";
 import { type PlayTimer, pauseTimer } from "./play-timer";
 import { isFairBoard } from "./puzzle-identity";
@@ -33,7 +33,6 @@ interface SavedGame extends Attempt {
     readonly numbers: readonly number[];
     readonly operators: readonly number[];
   };
-  readonly mode: Mode;
   readonly provisionalTarget: number | null;
   readonly revealed: boolean;
   readonly moves: readonly Move[];
@@ -66,7 +65,6 @@ export function serializeGame(game: CurrentGame, now: number): SavedGame {
       numbers: puzzle.numbers,
       operators: puzzle.operators,
     },
-    mode: board.mode,
     provisionalTarget: provisionalTarget(puzzle, board) ?? null,
     revealed: board.revealed,
     moves: board.moves,
@@ -107,11 +105,11 @@ function parseBoard(
   value: Readonly<Record<string, unknown>>,
   puzzle: Puzzle,
 ): PlayBoard | undefined {
-  const { mode, revealed, moves, redo } = value;
+  const { revealed, moves, redo } = value;
+  const hides = hidesTarget(puzzle.difficulty);
   if (
-    !isMode(mode) ||
     typeof revealed !== "boolean" ||
-    (revealed && mode !== "provisional") ||
+    (revealed && !hides) ||
     !isMoveList(moves) ||
     !isMoveList(redo)
   ) {
@@ -123,13 +121,11 @@ function parseBoard(
   if (line.length > 0) {
     if (!isWellFormedMove(puzzle, line[0])) return undefined;
     const target =
-      mode === "provisional" && !revealed
-        ? moveAnswer(puzzle, line[0])
-        : puzzle.target;
+      hides && !revealed ? moveAnswer(puzzle, line[0]) : puzzle.target;
     if (target === undefined || target < 1) return undefined;
     if (!movesFit(puzzle, line, target)) return undefined;
   }
-  const board: PlayBoard = { mode, revealed, moves, redo };
+  const board: PlayBoard = { revealed, moves, redo };
   return (provisionalTarget(puzzle, board) ?? null) === value.provisionalTarget
     ? board
     : undefined;

@@ -2,7 +2,7 @@
  * One board in play: the sets taken off, what can be taken back, and which
  * target the player aims at (DESIGN.md chapters 4, 6 and 13).
  */
-import { type BubbleId, type Mode, type Move, type Puzzle } from "./model";
+import { type BubbleId, type Move, type Puzzle, hidesTarget } from "./model";
 import {
   type Pool,
   formulasFor,
@@ -13,7 +13,6 @@ import {
 import { isClearable } from "./solver";
 
 export interface PlayBoard {
-  readonly mode: Mode;
   /** 答えを見る was used: from then on the true target is shown. */
   readonly revealed: boolean;
   readonly moves: readonly Move[];
@@ -21,13 +20,13 @@ export interface PlayBoard {
   readonly redo: readonly Move[];
 }
 
-export function newBoard(mode: Mode): PlayBoard {
-  return { mode, revealed: false, moves: [], redo: [] };
+export function newBoard(): PlayBoard {
+  return { revealed: false, moves: [], redo: [] };
 }
 
 /** Whether the true target is hidden from the player. */
-export function isTargetHidden(board: PlayBoard): boolean {
-  return board.mode === "provisional" && !board.revealed;
+export function isTargetHidden(puzzle: Puzzle, board: PlayBoard): boolean {
+  return hidesTarget(puzzle.difficulty) && !board.revealed;
 }
 
 /**
@@ -38,19 +37,21 @@ export function provisionalTarget(
   puzzle: Puzzle,
   board: PlayBoard,
 ): number | undefined {
-  if (!isTargetHidden(board) || board.moves.length === 0) return undefined;
+  if (!isTargetHidden(puzzle, board) || board.moves.length === 0) {
+    return undefined;
+  }
   return moveAnswer(puzzle, board.moves[0]);
 }
 
 /**
- * The target the next set has to make; undefined while the first set of the
- * provisional mode is still to decide it.
+ * The target the next set has to make; undefined while it is hidden and the
+ * first set is still to decide it.
  */
 export function aimedTarget(
   puzzle: Puzzle,
   board: PlayBoard,
 ): number | undefined {
-  return isTargetHidden(board)
+  return isTargetHidden(puzzle, board)
     ? provisionalTarget(puzzle, board)
     : puzzle.target;
 }
@@ -131,8 +132,8 @@ export function redo(board: PlayBoard): PlayBoard {
 }
 
 /**
- * 最初から and 推理し直す: every set goes back, and can be redone. In the
- * provisional mode this also drops the provisional target.
+ * 最初から and 推理し直す: every set goes back, and can be redone. With the
+ * sets goes the provisional target, if there was one.
  */
 export function restart(board: PlayBoard): PlayBoard {
   return undo(board, board.moves.length);

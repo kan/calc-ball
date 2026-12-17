@@ -30,7 +30,7 @@ import {
 export const C1 = "c1";
 
 export const C1_SET_COUNTS: Readonly<Record<Difficulty, number>> = {
-  easy: 8,
+  easy: 6,
   normal: 12,
   hard: 12,
 };
@@ -40,11 +40,31 @@ const MAX_ATTEMPTS = 5000;
 
 export type Candidate = Pick<Puzzle, "target" | "numbers" | "operators">;
 
-/** The operators of a board: each at least once, the rest at random. */
-function drawOperators(count: number, random: RandomSource): Operator[] {
+/** The smaller factors of the target from 2; none for 7, 11 and 13. */
+function smallFactors(target: number): number[] {
+  const factors: number[] = [];
+  for (let small = 2; small * small <= target; small += 1) {
+    if (target % small === 0) factors.push(small);
+  }
+  return factors;
+}
+
+/**
+ * The operators of a board: each at least once, the rest at random. A target
+ * without factors has 1 × target as its only multiplication, which is seen
+ * at once, so it gets no second one.
+ */
+function drawOperators(
+  count: number,
+  target: number,
+  random: RandomSource,
+): Operator[] {
   const operators: Operator[] = [...OPERATORS];
+  const more = OPERATORS.filter(
+    (operator) => operator !== "×" || smallFactors(target).length > 0,
+  );
   while (operators.length < count) {
-    operators.push(OPERATORS[randomInt(random, OPERATORS.length)]);
+    operators.push(more[randomInt(random, more.length)]);
   }
   return shuffled(operators, random);
 }
@@ -66,16 +86,9 @@ function drawFormula(
       return { large: target + small, operator, small };
     }
     case "×": {
-      const divisors: number[] = [];
-      for (let small = 1; small * small <= target; small += 1) {
-        if (target % small === 0) divisors.push(small);
-      }
-      // 1 × target is dull; keep it to one in three where there is another.
-      const proper = divisors.slice(1);
+      const factors = smallFactors(target);
       const small =
-        proper.length > 0 && randomInt(random, 3) > 0
-          ? proper[randomInt(random, proper.length)]
-          : 1;
+        factors.length > 0 ? factors[randomInt(random, factors.length)] : 1;
       return { large: target / small, operator, small };
     }
     case "÷": {
@@ -95,7 +108,7 @@ export function drawCandidate(
   target: number,
   random: RandomSource,
 ): Candidate {
-  const operators = drawOperators(C1_SET_COUNTS[difficulty], random);
+  const operators = drawOperators(C1_SET_COUNTS[difficulty], target, random);
   const numbers = operators.flatMap((operator) => {
     const { large, small } = drawFormula(target, operator, random);
     return [large, small];
@@ -149,31 +162,28 @@ export function measureOpening(pool: Pool, target: number): OpeningMeasures {
 }
 
 /**
- * What 上級 asks of the first move besides (DESIGN.md chapter 12): few sets
- * the techniques decide, and many formulas that spoil the clear. Measured
- * with scripts/measure-generator.ts: about 15% of the 12-set boards fit.
+ * What each asks of the first move besides (DESIGN.md chapter 12): few
+ * formulas that spoil the clear on 初級, many on the others. 上級 differs
+ * from 中級 in hiding the target, not in its boards.
  */
-const C1_HARD_MAX_DECIDED = 4;
-const C1_HARD_MIN_TRAP_PERCENT = 30;
+const C1_EASY_MAX_TRAP_PERCENT = 15;
+const C1_MIN_TRAP_PERCENT = 25;
 
 function fitsDifficulty(
   difficulty: Difficulty,
   candidate: Candidate,
   pool: Pool,
 ): boolean {
-  if (difficulty !== "hard") return true;
-  const { formulas, decided, traps } = measureOpening(pool, candidate.target);
-  return (
-    decided <= C1_HARD_MAX_DECIDED &&
-    traps * 100 >= formulas * C1_HARD_MIN_TRAP_PERCENT
-  );
+  const { formulas, traps } = measureOpening(pool, candidate.target);
+  return difficulty === "easy"
+    ? traps * 100 <= formulas * C1_EASY_MAX_TRAP_PERCENT
+    : traps * 100 >= formulas * C1_MIN_TRAP_PERCENT;
 }
 
 /**
- * The target is drawn once and kept through the tries. The hard conditions
- * fit some targets far more often than others (6 over 13 a hundred to one),
- * so drawing it anew each time would let the provisional mode be won by
- * guessing 6.
+ * The target is drawn once and kept through the tries. The conditions fit
+ * some targets more often than others, so drawing it anew each time would
+ * favour those, and the hidden target of 上級 could be guessed.
  */
 export function generateC1(seed: string, difficulty: Difficulty): Puzzle {
   const target = drawTarget(

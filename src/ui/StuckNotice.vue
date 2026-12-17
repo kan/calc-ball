@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * No formula is left for the target (DESIGN.md 6.1). In the provisional mode
+ * No formula is left for the target (DESIGN.md 6.1). With the target hidden
  * the first choice is to work the target out again (13.3), and it does not
  * say that the target was wrong.
  */

@@ -20,12 +20,7 @@ import {
   hintFocus,
   lastStage,
 } from "../core/hint";
-import {
-  type Difficulty,
-  type Mode,
-  type Move,
-  type Puzzle,
-} from "../core/model";
+import { type Difficulty, type Move, type Puzzle } from "../core/model";
 import * as Play from "../core/play";
 import {
   type PlayTimer,
@@ -82,7 +77,7 @@ export function usePlay(settings: Ref<Settings>) {
   const storage = browserStorage();
   const generator = new PuzzleGenerator();
   const puzzle = shallowRef<Puzzle>();
-  const board = shallowRef<Play.PlayBoard>(Play.newBoard("normal"));
+  const board = shallowRef<Play.PlayBoard>(Play.newBoard());
   const attempt = shallowRef<Attempt>();
   const timer = shallowRef<PlayTimer>(WAITING_TIMER);
   const history = shallowRef<ResultHistory>(
@@ -128,7 +123,11 @@ export function usePlay(settings: Ref<Settings>) {
   const target = computed(
     () => puzzle.value && Play.aimedTarget(puzzle.value, board.value),
   );
-  const targetHidden = computed(() => Play.isTargetHidden(board.value));
+  const targetHidden = computed(
+    () =>
+      puzzle.value !== undefined &&
+      Play.isTargetHidden(puzzle.value, board.value),
+  );
   const stuck = computed(
     () => puzzle.value !== undefined && Play.isStuck(puzzle.value, board.value),
   );
@@ -194,7 +193,6 @@ export function usePlay(settings: Ref<Settings>) {
       seedCode: seedCode.value,
       generatorVersion: puzzle.value.generatorVersion,
       difficulty: puzzle.value.difficulty,
-      mode: board.value.mode,
     };
     updateHistory((saved) =>
       cleared.value
@@ -261,7 +259,7 @@ export function usePlay(settings: Ref<Settings>) {
   }
 
   /** Replaces the board; the old one stays when the new one cannot be made. */
-  async function begin(code: SeedCode, mode: Mode): Promise<void> {
+  async function begin(code: SeedCode): Promise<void> {
     latestRequest += 1;
     const request = latestRequest;
     pause();
@@ -276,7 +274,7 @@ export function usePlay(settings: Ref<Settings>) {
       if (request !== latestRequest) return;
       show({
         puzzle: next,
-        board: Play.newBoard(mode),
+        board: Play.newBoard(),
         attempt: newAttempt(createId(), Date.now()),
         timer: WAITING_TIMER,
       });
@@ -288,9 +286,9 @@ export function usePlay(settings: Ref<Settings>) {
     }
   }
 
-  function startNew(difficulty: Difficulty, mode: Mode): Promise<void> {
+  function startNew(difficulty: Difficulty): Promise<void> {
     const version = CURRENT_GENERATOR_VERSION;
-    return begin({ version, difficulty, seed: randomSeed() }, mode);
+    return begin({ version, difficulty, seed: randomSeed() });
   }
 
   // --- moves ------------------------------------------------------------------
@@ -335,7 +333,7 @@ export function usePlay(settings: Ref<Settings>) {
     if (canRedo.value) advance(Play.redo(board.value));
   }
 
-  /** 最初から, and 推理し直す in the provisional mode. */
+  /** 最初から, and 推理し直す while the target is hidden. */
   function restart(): void {
     if (!started.value || cleared.value) return;
     count("resetCount");

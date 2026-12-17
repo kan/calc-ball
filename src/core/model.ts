@@ -15,12 +15,12 @@ export function isDifficulty(value: unknown): value is Difficulty {
   return DIFFICULTIES.includes(value as Difficulty);
 }
 
-/** The mode belongs to an attempt, not to the puzzle. */
-export const MODES = ["normal", "provisional"] as const;
-export type Mode = (typeof MODES)[number];
-
-export function isMode(value: unknown): value is Mode {
-  return MODES.includes(value as Mode);
+/**
+ * 上級 starts with its target hidden, for the player to work out
+ * (DESIGN.md chapter 13).
+ */
+export function hidesTarget(difficulty: Difficulty): boolean {
+  return difficulty === "hard";
 }
 
 export const MIN_NUMBER = 1;

@@ -50,7 +50,7 @@ export type Hint =
       readonly wrongTarget: boolean;
     }
   /**
-   * Before the first set of the provisional mode: how to work the target
+   * Before the first set with the target hidden: how to work the target
    * out (DESIGN.md 13.2). It never names the answer, so it has no stage 3.
    */
   | {

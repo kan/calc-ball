@@ -13,7 +13,8 @@ import {
   ref,
   watch,
 } from "vue";
-import { type PuzzleChoice, pickDifficulty } from "./core/choice";
+import { type DifficultyChoice, pickDifficulty } from "./core/choice";
+import { MAX_TARGET, MIN_TARGET, hidesTarget } from "./core/model";
 import { type SeedCode } from "./core/seed-code";
 import { rememberTutorial, shouldShowTutorial } from "./core/tutorial";
 import BubbleBoard from "./ui/BubbleBoard.vue";
@@ -27,7 +28,7 @@ import StuckNotice from "./ui/StuckNotice.vue";
 import UiIcon from "./ui/UiIcon.vue";
 import { browserStorage } from "./ui/browser-storage";
 import { formatSeconds } from "./ui/format";
-import { DIFFICULTY_LABELS, MODE_LABELS } from "./ui/labels";
+import { DIFFICULTY_LABELS } from "./ui/labels";
 import { usePlay } from "./ui/use-play";
 import { useChoice, useSettings } from "./ui/use-settings";
 
@@ -54,14 +55,11 @@ const tutorialFirstVisit = ref(false);
 const readyButton = ref<HTMLButtonElement>();
 const playArea = ref<HTMLElement>();
 
-const boardTitle = computed(() => {
-  if (!puzzle.value) return "";
-  const difficulty = DIFFICULTY_LABELS[puzzle.value.difficulty];
-  const { mode } = board.value;
-  return mode === "normal" ? difficulty : `${difficulty}・${MODE_LABELS[mode]}`;
-});
+const boardTitle = computed(() =>
+  puzzle.value ? DIFFICULTY_LABELS[puzzle.value.difficulty] : "",
+);
 
-/** The first formula of the provisional mode is made with still bubbles. */
+/** While the target is still to be worked out, the bubbles keep still. */
 const motion = computed(() =>
   play.target.value === undefined ? 0 : settings.value.motion,
 );
@@ -202,12 +200,11 @@ function requestStart(start: () => Promise<void>): void {
 }
 
 function startChosen(): Promise<void> {
-  const { difficulty, mode } = choice.value;
-  return play.startNew(pickDifficulty(difficulty, { next: Math.random }), mode);
+  return play.startNew(pickDifficulty(choice.value, { next: Math.random }));
 }
 
 /** Calling the start off at the confirmation leaves the choice as it was. */
-function requestNew(next: PuzzleChoice): void {
+function requestNew(next: DifficultyChoice): void {
   requestStart(() => {
     choice.value = next;
     return startChosen();
@@ -215,7 +212,7 @@ function requestNew(next: PuzzleChoice): void {
 }
 
 function loadSeed(code: SeedCode): void {
-  requestStart(() => play.begin(code, choice.value.mode));
+  requestStart(() => play.begin(code));
 }
 
 function requestRestart(): void {
@@ -276,7 +273,7 @@ onBeforeUnmount(() => {
         v-if="boardTitle"
         type="button"
         class="chip-button"
-        :aria-label="`${boardTitle}。難易度とモードを選ぶ`"
+        :aria-label="`${boardTitle}。難易度を選ぶ`"
         aria-haspopup="dialog"
         @click="openMenu('new')"
       >
@@ -358,7 +355,7 @@ onBeforeUnmount(() => {
             v-if="clearShown && play.attempt.value"
             :title="boardTitle"
             :target="puzzle.target"
-            :provisional="board.mode === 'provisional'"
+            :provisional="hidesTarget(puzzle.difficulty)"
             :revealed="board.revealed"
             :elapsed-seconds="play.elapsedSeconds.value"
             :hints-used="play.attempt.value.hintsUsed"
@@ -426,6 +423,10 @@ onBeforeUnmount(() => {
           </template>
           <template v-else>{{ boardTitle }}</template>
         </p>
+        <p v-if="!loading && play.target.value === undefined" class="note">
+          目標は {{ MIN_TARGET }}〜{{ MAX_TARGET }}
+          のどれかで、隠れています。最初に作った式の答えが、仮の目標になります。「÷」の個数と大きい数が手がかりです。
+        </p>
         <div class="ready-actions">
           <button
             ref="readyButton"
@@ -448,7 +449,6 @@ onBeforeUnmount(() => {
       :open="panel === 'menu'"
       :initial-page="menuPage"
       :puzzle="puzzle"
-      :board="board"
       :seed-code="play.seedCode.value"
       :choice="choice"
       :history="play.history.value"

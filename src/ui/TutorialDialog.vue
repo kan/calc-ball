@@ -62,7 +62,7 @@ const phase = ref<"intro" | "step" | "done">(
   props.firstVisit ? "intro" : "step",
 );
 const index = ref(0);
-const board = shallowRef(Play.newBoard("normal"));
+const board = shallowRef(Play.newBoard());
 const step = computed(() => TUTORIAL_STEPS[index.value]);
 const remaining = computed(() => Play.remaining(puzzle.value, board.value));
 const focus = computed<ReadonlySet<number>>(() => {

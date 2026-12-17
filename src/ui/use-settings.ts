@@ -1,6 +1,6 @@
 import { type Ref, shallowRef, watch } from "vue";
 import {
-  type PuzzleChoice,
+  type DifficultyChoice,
   DEFAULT_CHOICE,
   loadChoice,
   saveChoice,
@@ -28,9 +28,9 @@ export function useSettings(): Ref<Settings> {
 }
 
 /** What the next puzzle is made as, saved whenever the player changes it. */
-export function useChoice(): Ref<PuzzleChoice> {
+export function useChoice(): Ref<DifficultyChoice> {
   const storage = browserStorage();
-  const choice = shallowRef<PuzzleChoice>(
+  const choice = shallowRef<DifficultyChoice>(
     (storage && loadChoice(storage)) ?? DEFAULT_CHOICE,
   );
   watch(choice, (value) => {

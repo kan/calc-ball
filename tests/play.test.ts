@@ -12,10 +12,11 @@ import {
   reveal,
   undo,
 } from "../src/core/play";
-import { handMade, moveFor, played } from "./helpers";
+import { handMade, hidden, moveFor, played } from "./helpers";
 
 /** Target 10: 7 + 3, 13 − 3, 40 ÷ 4, 5 × 2. */
-const puzzle = handMade(10, [7, 3, 13, 3, 40, 4, 5, 2], [1, 1, 1, 1]);
+const shown = handMade(10, [7, 3, 13, 3, 40, 4, 5, 2], [1, 1, 1, 1]);
+const puzzle = shown;
 const all = [
   [7, "+", 3],
   [13, "−", 3],
@@ -23,9 +24,9 @@ const all = [
   [5, "×", 2],
 ] as const;
 
-describe("the normal mode", () => {
+describe("a shown target", () => {
   it("takes a formula whose answer is the target", () => {
-    const board = newBoard("normal");
+    const board = newBoard();
     expect(judge(puzzle, board, moveFor(puzzle, [], [13, "−", 3]))).toEqual({
       matches: true,
       answer: 10,
@@ -55,7 +56,7 @@ describe("the normal mode", () => {
     expect(start.moves).toEqual([]);
     expect(redo(redo(redo(start)))).toEqual(board);
     expect(redo(board)).toBe(board);
-    expect(undo(newBoard("normal")).moves).toEqual([]);
+    expect(undo(newBoard()).moves).toEqual([]);
   });
 });
 
@@ -78,15 +79,16 @@ describe("stuck and dead boards (DESIGN.md 6.1, 6.2)", () => {
   });
 
   it("calls neither a cleared board nor the start so", () => {
-    expect(isDead(trap, newBoard("normal"))).toBe(false);
-    expect(isStuck(trap, newBoard("normal"))).toBe(false);
+    expect(isDead(trap, newBoard())).toBe(false);
+    expect(isStuck(trap, newBoard())).toBe(false);
     expect(isStuck(puzzle, played(puzzle, all))).toBe(false);
     expect(isDead(puzzle, played(puzzle, all))).toBe(false);
   });
 });
 
-describe("the provisional mode (DESIGN.md chapter 13)", () => {
-  const start = newBoard("provisional");
+describe("a hidden target (DESIGN.md chapter 13)", () => {
+  const puzzle = hidden(shown);
+  const start = newBoard();
 
   it("takes any first formula with an answer from 1", () => {
     expect(aimedTarget(puzzle, start)).toBeUndefined();
@@ -105,14 +107,14 @@ describe("the provisional mode (DESIGN.md chapter 13)", () => {
   });
 
   it("aims at the first answer from then on", () => {
-    const board = played(puzzle, [[7, "+", 2]], "provisional");
+    const board = played(puzzle, [[7, "+", 2]]);
     expect(provisionalTarget(puzzle, board)).toBe(9);
     expect(aimedTarget(puzzle, board)).toBe(9);
     expect(isDead(puzzle, board)).toBe(true);
   });
 
   it("drops the provisional target at the start, and redo brings it back", () => {
-    const board = played(puzzle, [[7, "+", 2]], "provisional");
+    const board = played(puzzle, [[7, "+", 2]]);
     for (const back of [undo(board), restart(board)]) {
       expect(provisionalTarget(puzzle, back)).toBeUndefined();
       expect(provisionalTarget(puzzle, redo(back))).toBe(9);
@@ -120,7 +122,7 @@ describe("the provisional mode (DESIGN.md chapter 13)", () => {
   });
 
   it("shows the answer only when asked, from the start", () => {
-    const board = reveal(played(puzzle, [[7, "+", 2]], "provisional"));
+    const board = reveal(played(puzzle, [[7, "+", 2]]));
     expect(board.moves).toEqual([]);
     expect(board.redo).toEqual([]);
     expect(aimedTarget(puzzle, board)).toBe(10);

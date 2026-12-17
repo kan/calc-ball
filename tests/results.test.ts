@@ -22,7 +22,6 @@ const played: PlayedPuzzle = {
   seedCode: "CALC:c1:easy:abc",
   generatorVersion: "c1",
   difficulty: "easy",
-  mode: "normal",
 };
 const moves: Move[] = [[2, 4, 1]];
 
@@ -52,16 +51,15 @@ describe("the history", () => {
     expect(cleared(done, 1, 10)).toBe(done);
   });
 
-  it("is kept per difficulty and mode", () => {
+  it("is kept per difficulty", () => {
     let history = cleared(emptyHistory(id(0)), 1, 60);
     history = cleared(history, 2, 40);
     history = startPlay(history, played, newAttempt(id(3), 3));
-    const provisional = { ...played, mode: "provisional" } as const;
-    history = cleared(history, 4, 20, provisional, true);
-    history = cleared(history, 5, 90, provisional);
+    const hard = { ...played, difficulty: "hard" } as const;
+    history = cleared(history, 4, 20, hard, true);
+    history = cleared(history, 5, 90, hard);
 
-    const normal = { difficulty: "easy", mode: "normal" } as const;
-    expect(summarize(history, normal)).toMatchObject({
+    expect(summarize(history, "easy")).toMatchObject({
       plays: 3,
       clears: 2,
       averageSeconds: 50,
@@ -69,13 +67,13 @@ describe("the history", () => {
       fastest: { playId: id(2) },
     });
     // Looking at the answer does not make a record.
-    expect(
-      summarize(history, { ...normal, mode: "provisional" }).fastest?.playId,
-    ).toBe(id(5));
-    expect(summarize(history, { ...normal, difficulty: "hard" })).toMatchObject(
-      { plays: 0, clears: 0, fastest: undefined },
-    );
-    expect(recentPlays(history, normal, 2).map((p) => p.playId)).toEqual([
+    expect(summarize(history, "hard").fastest?.playId).toBe(id(5));
+    expect(summarize(history, "normal")).toMatchObject({
+      plays: 0,
+      clears: 0,
+      fastest: undefined,
+    });
+    expect(recentPlays(history, "easy", 2).map((p) => p.playId)).toEqual([
       id(3),
       id(2),
     ]);

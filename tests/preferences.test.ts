@@ -43,10 +43,9 @@ describe("the choice for new puzzles", () => {
   it("comes back as saved, random included", () => {
     const storage = new MemoryStorage();
     expect(loadChoice(storage)).toBeUndefined();
-    const choice = { difficulty: "random", mode: "provisional" } as const;
-    saveChoice(storage, choice);
-    expect(loadChoice(storage)).toEqual(choice);
-    storage.setItem(CHOICE_KEY, '{"difficulty":"easy"}');
+    saveChoice(storage, "random");
+    expect(loadChoice(storage)).toBe("random");
+    storage.setItem(CHOICE_KEY, '{"difficulty":"expert"}');
     expect(loadChoice(storage)).toBeUndefined();
   });
 

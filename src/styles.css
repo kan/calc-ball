@@ -780,6 +780,21 @@ button.plain,
   border-radius: 999px;
 }
 
+/* A phone on its side: 上級's note has to fit above the buttons. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .ready-card {
+    width: min(100%, 460px);
+  }
+
+  .ready-card .mascot {
+    display: none;
+  }
+
+  .ready-actions {
+    grid-auto-flow: column;
+  }
+}
+
 /* --- clear ---------------------------------------------------------------------- */
 
 .clear-overlay {
@@ -950,14 +965,6 @@ dialog::backdrop {
 
 .records .tabs {
   margin-bottom: 8px;
-}
-
-.tabs.two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.tabs.four {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .tabs button {

@@ -28,18 +28,22 @@ import { solve } from "../src/core/solver";
 import { MemoryStorage, PLAY_ID } from "./helpers";
 
 const puzzle = generatePuzzle("save", "easy");
-const solution = solve(fullPool(puzzle), puzzle.target)!;
+/** Its target is hidden. */
+const hard = generatePuzzle("save", "hard");
 
-function take(count: number, mode: "normal" | "provisional" = "normal") {
-  return solution.slice(0, count).reduce((board, formula) => {
-    const ids = remainingBubbles(puzzle, board.moves);
-    return takeOff(board, bubblesFor(puzzle, ids, formula)!);
-  }, newBoard(mode));
+/** The first sets of a clear. */
+function take(count: number, of = puzzle) {
+  return solve(fullPool(of), of.target)!
+    .slice(0, count)
+    .reduce((board, formula) => {
+      const ids = remainingBubbles(of, board.moves);
+      return takeOff(board, bubblesFor(of, ids, formula)!);
+    }, newBoard());
 }
 
-function game(board: PlayBoard, finished = false): CurrentGame {
+function game(board: PlayBoard, finished = false, of = puzzle): CurrentGame {
   return {
-    puzzle,
+    puzzle: of,
     board,
     attempt: { ...newAttempt(PLAY_ID, 1000), undoCount: 2 },
     timer: { status: finished ? "finished" : "ready", elapsedMs: 4200 },
@@ -53,31 +57,28 @@ function roundTrip(saved: CurrentGame): CurrentGame | undefined {
 
 describe("the saved game (DATA_CONTRACT.md)", () => {
   it.each([
-    ["untouched", game(newBoard("normal"))],
+    ["untouched", game(newBoard())],
     ["in play", game(undo(take(3)))],
     ["all taken back", game(restart(take(3)))],
-    ["cleared", game(take(8), true)],
-    ["provisional, untouched", game(newBoard("provisional"))],
-    ["provisional, in play", game(take(2, "provisional"))],
-    ["provisional, taken back", game(restart(take(2, "provisional")))],
-    ["provisional, redone", game(redo(restart(take(2, "provisional"))))],
-    ["the answer shown", game(reveal(take(2, "provisional")))],
+    ["cleared", game(take(6), true)],
+    ["hidden target, untouched", game(newBoard(), false, hard)],
+    ["hidden target, in play", game(take(2, hard), false, hard)],
+    ["hidden target, taken back", game(restart(take(2, hard)), false, hard)],
+    ["hidden target, redone", game(redo(restart(take(2, hard))), false, hard)],
+    ["the answer shown", game(reveal(take(2, hard)), false, hard)],
   ])("comes back the same: %s", (_, saved) => {
     expect(roundTrip(saved)).toEqual(saved);
   });
 
   it("keeps a wrong provisional target", () => {
-    const pool = fullPool(puzzle);
+    const pool = fullPool(hard);
     const wrong = Array.from({ length: 60 }, (_, i) => i + 1)
-      .filter((target) => target !== puzzle.target)
+      .filter((target) => target !== hard.target)
       .flatMap((target) => formulasFor(pool, target))[0];
-    const ids = remainingBubbles(puzzle, []);
-    const board = takeOff(
-      newBoard("provisional"),
-      bubblesFor(puzzle, ids, wrong)!,
-    );
-    const saved = game(board);
-    expect(serializeGame(saved, 0).provisionalTarget).not.toBe(puzzle.target);
+    const ids = remainingBubbles(hard, []);
+    const board = takeOff(newBoard(), bubblesFor(hard, ids, wrong)!);
+    const saved = game(board, false, hard);
+    expect(serializeGame(saved, 0).provisionalTarget).not.toBe(hard.target);
     expect(roundTrip(saved)).toEqual(saved);
   });
 
@@ -100,21 +101,20 @@ describe("the saved game (DATA_CONTRACT.md)", () => {
 
   it.each<[string, (saved: Record<string, any>) => void]>([
     ["another version", (s) => (s.version = 2)],
-    ["a number out of range", (s) => (s.puzzle.numbers[15] = 61)],
+    ["a number out of range", (s) => (s.puzzle.numbers[11] = 61)],
     ["numbers out of order", (s) => s.puzzle.numbers.reverse()],
     ["another target", (s) => (s.puzzle.target = (s.puzzle.target % 10) + 6)],
     ["another difficulty", (s) => (s.puzzle.difficulty = "hard")],
     ["a board of another size", (s) => (s.puzzle.seedCode = "CALC:c1:hard:x")],
     ["a set twice", (s) => s.moves.push(s.moves[0])],
-    ["a set of other bubbles", (s) => (s.moves[0] = [0, 16, 1])],
+    ["a set of other bubbles", (s) => (s.moves[0] = [0, 12, 1])],
     ["a set that is not one", (s) => (s.moves[0] = [1, 2])],
     ["sets that are not lists", (s) => (s.moves = [null])],
     ["a redo that does not fit", (s) => (s.redo = [s.moves[0]])],
     ["finished with bubbles left", (s) => (s.timer.status = "finished")],
     ["a running clock", (s) => (s.timer.status = "running")],
-    ["a target shown in the normal mode", (s) => (s.revealed = true)],
+    ["an answer shown that was never hidden", (s) => (s.revealed = true)],
     ["a provisional target there", (s) => (s.provisionalTarget = 10)],
-    ["a missing provisional target", (s) => (s.mode = "provisional")],
     ["a bad play id", (s) => (s.playId = "me")],
     ["a stage without a hint", (s) => (s.maxHintStage = 1)],
   ])("refuses %s", (_, spoil) => {
@@ -122,6 +122,12 @@ describe("the saved game (DATA_CONTRACT.md)", () => {
     const saved = good();
     spoil(saved);
     expect(parseGame(saved)).toBeUndefined();
+  });
+
+  it("refuses a hidden target whose provisional one is missing", () => {
+    const saved = serializeGame(game(take(2, hard), false, hard), 0);
+    expect(parseGame(saved)).toBeDefined();
+    expect(parseGame({ ...saved, provisionalTarget: null })).toBeUndefined();
   });
 
   it("sets a broken value aside, so a new game can start", () => {

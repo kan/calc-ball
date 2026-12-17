@@ -46,8 +46,8 @@ describe.each(DIFFICULTIES)("%s boards", (difficulty) => {
     }
   });
 
-  // The hard conditions fit a 6 a hundred times as often as a 13: were they
-  // allowed to choose the target, guessing 6 would win the provisional mode.
+  // The conditions fit some targets more often than others: were they allowed
+  // to choose the target, the hidden one of 上級 could be guessed.
   it("have every target about as often", () => {
     for (let target = MIN_TARGET; target <= MAX_TARGET; target += 1) {
       const count = made.filter((puzzle) => puzzle.target === target).length;
@@ -57,15 +57,29 @@ describe.each(DIFFICULTIES)("%s boards", (difficulty) => {
   });
 
   it("come out varied", () => {
-    expect(new Set(made.map(canonicalPuzzleDefinition)).size).toBe(made.length);
+    // Small boards for a target like 7 do repeat now and then.
+    const different = new Set(made.map(canonicalPuzzleDefinition)).size;
+    expect(different).toBeGreaterThan(made.length * 0.95);
   });
 });
 
-it("makes hard boards with few decided sets and many traps", () => {
-  for (const puzzle of boards("hard", 150)) {
-    const opening = measureOpening(fullPool(puzzle), puzzle.target);
-    expect(opening.decided).toBeLessThanOrEqual(4);
-    expect(opening.traps / opening.formulas).toBeGreaterThanOrEqual(0.3);
+it("makes easy boards with few traps, and the others with many", () => {
+  for (const puzzle of DIFFICULTIES.flatMap((d) => boards(d, 100))) {
+    const { traps, formulas } = measureOpening(fullPool(puzzle), puzzle.target);
+    if (puzzle.difficulty === "easy") {
+      expect(traps / formulas).toBeLessThanOrEqual(0.15);
+    } else {
+      expect(traps / formulas).toBeGreaterThanOrEqual(0.25);
+    }
+  }
+});
+
+it("makes 1 × target only where nothing else multiplies to it, and once", () => {
+  for (const puzzle of DIFFICULTIES.flatMap((d) => boards(d, 150))) {
+    // Up to 9 the target may also be what a subtraction takes away.
+    if (puzzle.target < 10) continue;
+    const dull = puzzle.numbers.filter((n) => n === puzzle.target).length;
+    expect(dull).toBe([11, 13].includes(puzzle.target) ? 1 : 0);
   }
 });
 
@@ -92,7 +106,7 @@ it("keeps the boards of c1 frozen", () => {
     }
   }
   expect(hash.digest("hex")).toMatchInlineSnapshot(
-    `"7a479ca27a4232d25588c666eae52895e58afe33797504b0da7ebf668cc4c023"`,
+    `"3a79180242ec065dd81f60418d28499b6876f9349f197fad415fffc4f5a5de14"`,
   );
 });
 

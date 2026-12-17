@@ -1,9 +1,4 @@
-import {
-  type Mode,
-  type Move,
-  type Operator,
-  type Puzzle,
-} from "../src/core/model";
+import { type Move, type Operator, type Puzzle } from "../src/core/model";
 import { type PlayBoard, newBoard, takeOff } from "../src/core/play";
 import { bubblesFor, remainingBubbles } from "../src/core/rules";
 import { type KeyValueStorage } from "../src/core/storage";
@@ -35,6 +30,11 @@ export function handMade(
   };
 }
 
+/** The same board as 上級, which hides the target. */
+export function hidden(puzzle: Puzzle): Puzzle {
+  return { ...puzzle, difficulty: "hard" };
+}
+
 export type Written = readonly [large: number, Operator, small: number];
 
 /** The formula's bubbles among those left. */
@@ -53,11 +53,10 @@ export function moveFor(
 export function played(
   puzzle: Puzzle,
   formulas: readonly Written[],
-  mode: Mode = "normal",
 ): PlayBoard {
   return formulas.reduce(
     (board, formula) => takeOff(board, moveFor(puzzle, board.moves, formula)),
-    newBoard(mode),
+    newBoard(),
   );
 }
 

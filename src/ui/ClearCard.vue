@@ -8,7 +8,7 @@ import { BALL_PALETTE, ballStyle } from "./number-colors";
 import { prefersReducedMotion } from "./reduced-motion";
 
 defineProps<{
-  /** What to say the board was: 難易度 and mode. */
+  /** What to say the board was: its 難易度. */
   title: string;
   target: number;
   provisional: boolean;

@@ -1,9 +1,9 @@
 import { type DifficultyChoice } from "../core/choice";
+import { CURRENT_GENERATOR_VERSION, setCountOf } from "../core/generator";
 import {
   type BubbleId,
   type BubbleSet,
   type Difficulty,
-  type Mode,
   type Operator,
   isNumberBubble,
   operatorOf,
@@ -21,14 +21,16 @@ export const DIFFICULTY_CHOICE_LABELS: Readonly<
   Record<DifficultyChoice, string>
 > = { ...DIFFICULTY_LABELS, random: "ランダム" };
 
-export const MODE_LABELS: Readonly<Record<Mode, string>> = {
-  normal: "ふつう",
-  provisional: "仮の答え",
-};
+const sizeOf = (difficulty: Difficulty) =>
+  `${setCountOf(CURRENT_GENERATOR_VERSION, difficulty) * 3} 個`;
 
-export const MODE_NOTES: Readonly<Record<Mode, string>> = {
-  normal: "目標の数を見ながら消していく",
-  provisional: "目標を伏せて始め、本当の答えを推理する",
+export const DIFFICULTY_CHOICE_NOTES: Readonly<
+  Record<DifficultyChoice, string>
+> = {
+  easy: `${sizeOf("easy")}。どこから消しても、消しきりやすい`,
+  normal: `${sizeOf("normal")}。消す順番を読む`,
+  hard: `${sizeOf("hard")}。隠れている目標も推理する`,
+  random: "3 つの中から、問題ごとに選ばれる",
 };
 
 export const MOTION_LABELS: Readonly<Record<MotionLevel, string>> = {
