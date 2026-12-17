@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  # ブランチだけ。本番のデプロイが push する production タグは、main で検査済みのコミットを指すので走らせない
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm test
+      # The build type-checks first (vue-tsc), so there is no separate step.
+      - run: npm run build

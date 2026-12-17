@@ -1,0 +1,5 @@
+# The headers the screen (Workers Static Assets) returns.
+/*
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

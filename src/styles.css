@@ -1,0 +1,1248 @@
+:root {
+  /* Colours by role; use these rather than hex values. The channels (-rgb)
+   * are for translucent shades, as color-mix() needs iOS Safari 16.2. */
+  --color-page: #e3f1f7;
+  --color-page-deep: #cfe5ef;
+  --color-surface: #fbfdfe;
+  --color-ink-rgb: 27 42 58;
+  --color-ink: rgb(var(--color-ink-rgb));
+  --color-ink-soft: #566b7b;
+  --color-rule: #bcd3df;
+  /* The operators' orange, dark enough for white text. */
+  --color-accent: #b84a12;
+  --color-accent-ink: #fff;
+  --color-danger: #c0392b;
+  --color-hit: #1c7d4d;
+  --color-hint: #2c62c4;
+  --color-focus: #2c62c4;
+
+  /* The bubbles (DESIGN.md 9.1): light, middle and edge of each. */
+  --band-1-light: #e4f9e6;
+  --band-1: #a5e0ae;
+  --band-1-edge: #6cbf7c;
+  --band-2-light: #e0f1ff;
+  --band-2: #9dd0f5;
+  --band-2-edge: #5fa8dc;
+  --band-3-light: #eee7ff;
+  --band-3: #c5b1f4;
+  --band-3-edge: #9579dc;
+  --band-4-light: #ffe4ee;
+  --band-4: #f7a6c3;
+  --band-4-edge: #dd6f98;
+  --operator-light: #ffe9c9;
+  --operator: #ffb066;
+  --operator-edge: #ff8a3d;
+  --operator-line: #5a2a0c;
+
+  --text-small: 14px;
+  --text-caption: 12px;
+
+  color: var(--color-ink);
+  background: var(--color-page);
+  font-family:
+    ui-rounded,
+    "Hiragino Maru Gothic ProN",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  /* One light look on every device: no dark theme, and the browser's own
+   * controls stay light too. */
+  color-scheme: only light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  line-height: 1.6;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 1px solid var(--color-rule);
+  background: var(--color-surface);
+  border-radius: 12px;
+  padding: 8px 14px;
+  min-height: 44px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  /* No double-tap zoom on the controls; pinching still works. */
+  touch-action: manipulation;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+button.primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-weight: 700;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.ui-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.icon-button {
+  width: 44px;
+  padding: 8px;
+  flex-shrink: 0;
+}
+
+.icon-button .ui-icon {
+  width: 24px;
+  height: 24px;
+}
+
+button.plain,
+.text-button {
+  border-color: transparent;
+  background: transparent;
+}
+
+.text-button {
+  padding: 6px 8px;
+}
+
+.mascot {
+  display: block;
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--color-ink-soft);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- the play screen ---------------------------------------------------- */
+
+.app-shell {
+  display: grid;
+  /* Top bar, play area, controls, other games. It never scrolls. */
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: min(100%, 560px);
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+  padding: max(4px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  overflow: hidden;
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.chip-button {
+  padding: 0 8px 0 0;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-caption);
+  color: var(--color-ink-soft);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+}
+
+.timer {
+  margin-right: 4px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.play-area {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+/* It only holds the place for the next Tab (App.vue). */
+.play-area:focus {
+  outline: none;
+}
+
+/* READY, the menu and the confirmation stop the clock: nothing of the board
+ * is to be read meanwhile. */
+.play-area.covered {
+  visibility: hidden;
+}
+
+.formula-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.target {
+  display: grid;
+  flex-shrink: 0;
+  justify-items: center;
+  align-content: center;
+  min-width: 68px;
+  height: 60px;
+  margin: 0;
+  padding: 0 10px;
+  border: 2px solid var(--color-ink);
+  border-radius: 16px;
+  background: var(--color-surface);
+  line-height: 1.1;
+}
+
+.target small {
+  font-size: 11px;
+  color: var(--color-ink-soft);
+}
+
+.target strong {
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Not decided for good: dashed, besides the word 仮の目標. */
+.target.provisional {
+  border-style: dashed;
+}
+
+.slots {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* They give way in the tutorial on a narrow screen. */
+  flex: 0 1 50px;
+  min-width: 0;
+  height: 50px;
+  min-height: 0;
+  padding: 0;
+  border: 2px dashed var(--color-rule);
+  border-radius: 14px;
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.slot-operator {
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.slot.filled {
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  opacity: 1;
+}
+
+.slot-operator.filled {
+  border-color: var(--operator-line);
+  background: var(--operator-light);
+}
+
+.equals {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.slot.result {
+  flex-basis: 54px;
+  border-color: transparent;
+}
+
+.slots.hit .result {
+  color: var(--color-hit);
+}
+
+.slots.miss .result {
+  color: var(--color-danger);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.slots.miss {
+  animation: shake 0.4s;
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+.left-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.left-count {
+  font-weight: 700;
+}
+
+.range-note {
+  color: var(--color-ink-soft);
+}
+
+.operators-left {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.operators-left li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.operators-left b {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--operator-line);
+  border-radius: 50%;
+  background: var(--operator-light);
+  color: var(--operator-line);
+  line-height: 1;
+}
+
+.operators-left .none {
+  opacity: 0.4;
+}
+
+/* --- the bubbles -------------------------------------------------------- */
+
+.board-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.bubble-board {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(#f4fafd, var(--color-page-deep));
+  /* Only the board takes over the touch gestures (AGENTS.md). */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+
+/* The outer element only moves (BubbleBoard.vue writes its transform), the
+ * face only scales. */
+.bubble {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: block;
+  width: var(--size);
+  height: var(--size);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  /* The board finds the bubble itself, the nearest one within reach. */
+  pointer-events: none;
+  will-change: transform;
+}
+
+.bubble.operator {
+  z-index: 2;
+}
+
+.bubble.selected,
+.bubble.focused,
+.bubble.pressed {
+  z-index: 3;
+}
+
+.face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle at 32% 24%,
+      rgb(255 255 255 / 95%) 0 7%,
+      transparent 13%
+    ),
+    radial-gradient(
+      circle at 36% 30%,
+      var(--light),
+      var(--middle) 62%,
+      var(--edge)
+    );
+  color: var(--color-ink);
+  font-size: calc(var(--size) * 0.46);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.14s ease-out;
+}
+
+.band-1 {
+  --light: var(--band-1-light);
+  --middle: var(--band-1);
+  --edge: var(--band-1-edge);
+}
+
+.band-2 {
+  --light: var(--band-2-light);
+  --middle: var(--band-2);
+  --edge: var(--band-2-edge);
+}
+
+.band-3 {
+  --light: var(--band-3-light);
+  --middle: var(--band-3);
+  --edge: var(--band-3-edge);
+}
+
+.band-4 {
+  --light: var(--band-4-light);
+  --middle: var(--band-4);
+  --edge: var(--band-4-edge);
+}
+
+/* An operator has a thick dark rim, besides its colour. */
+.operator {
+  --light: var(--operator-light);
+  --middle: var(--operator);
+  --edge: var(--operator-edge);
+}
+
+.operator .face {
+  border: 3px solid var(--operator-line);
+  color: var(--operator-line);
+  font-size: calc(var(--size) * 0.62);
+}
+
+.pressed .face {
+  transform: scale(1.12);
+}
+
+/* Chosen: a ring and a larger face, besides the colour. */
+.selected .face {
+  transform: scale(1.16);
+  box-shadow:
+    0 0 0 3px var(--color-surface),
+    0 0 0 6px var(--color-ink);
+}
+
+.focused:not(.selected) .face {
+  box-shadow:
+    0 0 0 3px var(--color-surface),
+    0 0 0 6px var(--color-hint);
+  animation: beckon 1s ease-in-out infinite alternate;
+}
+
+@keyframes beckon {
+  to {
+    transform: scale(1.14);
+  }
+}
+
+.bubble:focus-visible {
+  outline-offset: 5px;
+}
+
+.burst .face {
+  animation: burst 0.42s ease-out forwards;
+}
+
+@keyframes burst {
+  30% {
+    transform: scale(1.25);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+/* A short word about the last tap; it takes no touches. */
+.board-toast {
+  position: absolute;
+  z-index: 4;
+  top: 8px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--color-ink);
+  color: #fff;
+  font-size: var(--text-small);
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+/* --- notices and hints ---------------------------------------------------- */
+
+.stuck-notice,
+.hint-panel {
+  border: 2px solid var(--color-accent);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+
+.stuck-notice {
+  padding: 6px 10px 8px;
+}
+
+.hint-panel {
+  padding: 2px 2px 8px 10px;
+  border-color: var(--color-hint);
+}
+
+.stuck-head,
+.hint-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stuck-notice .mascot,
+.hint-panel .mascot {
+  width: 32px;
+  height: 32px;
+}
+
+.hint-head h2 {
+  flex: 1;
+  min-width: 0;
+}
+
+.stuck-notice h2,
+.hint-panel h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.hint-panel h2 {
+  color: var(--color-hint);
+}
+
+.hint-panel small {
+  font-weight: 400;
+}
+
+.hint-panel p {
+  margin: 0;
+  padding-right: 8px;
+  font-size: var(--text-small);
+  line-height: 1.45;
+}
+
+.hint-panel .primary {
+  font-size: var(--text-small);
+  border-color: var(--color-hint);
+  background: var(--color-hint);
+}
+
+.stuck-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.stuck-actions button {
+  flex: 1;
+  padding: 6px 4px;
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+
+/* --- controls --------------------------------------------------------------- */
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.controls button {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 52px;
+  padding: 6px 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.controls .ui-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.hint-button {
+  color: var(--color-hint);
+}
+
+/* The other games: small, muted and set apart by a rule from the controls
+ * above, so a tap meant for a control does not land here. */
+.other-games {
+  display: flex;
+  align-items: center;
+  /* One line, whatever the number of games: the heights below assume it. */
+  justify-content: safe center;
+  gap: 12px;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-rule);
+  font-size: var(--text-caption);
+  color: var(--color-ink-soft);
+}
+
+.other-games.footer .other-games-label {
+  display: none;
+}
+
+.other-game-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+.other-game-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+}
+
+.other-games.menu {
+  display: none;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0 12px;
+  overflow-x: visible;
+}
+
+/* On a short screen the row (45px with its gap) goes into the menu, so the
+ * board keeps its height. The board takes all the height left, so this is
+ * where the bubbles of a 12-set board would start to shrink for it: they
+ * keep their full size down to about 700px at 360px wide. */
+@media (max-height: 719px) {
+  .other-games.footer {
+    display: none;
+  }
+
+  .other-games.menu {
+    display: flex;
+  }
+}
+
+/* A phone on its side: the board on the left takes the height, and the rest
+ * of the play area goes beside it. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .app-shell {
+    width: min(100%, 960px);
+  }
+
+  .play-area {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .play-area > .board-frame {
+    grid-area: 1 / 1 / -1 / 2;
+  }
+
+  .play-area > .formula-bar,
+  .play-area > .stuck-notice,
+  .play-area > .hint-panel {
+    grid-column: 2;
+  }
+
+  /* Only one of the two is there at a time (App.vue). */
+  .play-area > .stuck-notice,
+  .play-area > .hint-panel {
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .controls button {
+    flex-direction: row;
+    gap: 6px;
+    min-height: 44px;
+  }
+}
+
+/* --- READY -------------------------------------------------------------------- */
+
+.ready-overlay {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(var(--color-ink-rgb) / 70%);
+}
+
+.ready-card {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(100%, 300px);
+  padding: 24px 20px;
+  background: var(--color-surface);
+  border-radius: 24px;
+}
+
+.ready-card .mascot {
+  width: 96px;
+  height: 96px;
+}
+
+.ready-card h2 {
+  margin: 0;
+  font-size: 40px;
+  line-height: 1.1;
+}
+
+.ready-actions {
+  display: grid;
+  gap: 12px;
+  min-width: 170px;
+  margin-top: 6px;
+}
+
+.ready-actions button {
+  border-radius: 999px;
+}
+
+/* --- clear ---------------------------------------------------------------------- */
+
+.clear-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.clear-card {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  width: min(100% - 16px, 340px);
+  max-height: 100%;
+  padding: 18px;
+  overflow-y: auto;
+  text-align: center;
+  background: var(--color-surface);
+  border-radius: 20px;
+}
+
+.clear-card h2,
+.clear-card p {
+  margin: 0;
+}
+
+/* The operators as they are on the board, without limbs (DESIGN.md 9.3). */
+.clear-bubbles {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.clear-bubbles .operator {
+  --size: 44px;
+
+  width: var(--size);
+  height: var(--size);
+  /* Even, to end where it began; not for ever, on a page left open. */
+  animation: hop 0.5s ease-in-out 12 alternate;
+}
+
+.clear-bubbles .operator:nth-child(even) {
+  animation-delay: -0.25s;
+}
+
+@keyframes hop {
+  to {
+    transform: translateY(-8px);
+  }
+}
+
+.clear-answer strong {
+  font-size: 1.4rem;
+}
+
+.clear-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.confetti i {
+  position: absolute;
+  bottom: -30px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 36% 30%,
+    var(--light),
+    var(--middle) 62%,
+    var(--edge)
+  );
+  animation: rise 2.4s ease-out both;
+}
+
+@keyframes rise {
+  to {
+    transform: translate(var(--sway), -110vh);
+  }
+}
+
+/* --- dialogs -------------------------------------------------------------------- */
+
+dialog {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  width: min(100% - 24px, 440px);
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+}
+
+dialog::backdrop {
+  background: rgb(27 42 58 / 45%);
+}
+
+.dialog-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px 16px 18px;
+  background: var(--color-surface);
+  border-radius: 20px;
+}
+
+.dialog-card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.dialog-card h3 {
+  margin: 4px 0 0;
+  font-size: var(--text-small);
+}
+
+.dialog-card p {
+  margin: 0;
+}
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dialog-header h2 {
+  flex: 1;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.menu-list,
+.choice-list,
+.menu-page {
+  display: grid;
+  gap: 8px;
+}
+
+.menu-list button,
+.choice-list button {
+  justify-content: flex-start;
+  padding: 10px 14px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.choice-list small {
+  display: block;
+  font-weight: 400;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.records .tabs {
+  margin-bottom: 8px;
+}
+
+.tabs.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tabs.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.tabs button {
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+
+/* The one picked, with a thick rim besides the fill. */
+.tabs button[aria-pressed="true"],
+.choice-list button[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--operator-light);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  font-weight: 700;
+}
+
+.setting-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.setting-group legend {
+  font-weight: 700;
+}
+
+.radio,
+.toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+.toggle {
+  font-weight: 700;
+}
+
+.radio input,
+.toggle input {
+  width: 20px;
+  height: 20px;
+  margin: 3px 0 0;
+  accent-color: var(--color-accent);
+}
+
+.toggle small {
+  display: block;
+  font-size: var(--text-caption);
+  font-weight: 400;
+  color: var(--color-ink-soft);
+}
+
+.help ul {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: var(--text-small);
+}
+
+.help li + li {
+  margin-top: 6px;
+}
+
+.seed-row,
+.seed-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.seed-code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-small);
+}
+
+.seed-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-rule);
+  border-radius: 12px;
+  background: #fff;
+  /* Below 16px iOS zooms the page in on focus. */
+  font-size: 16px;
+}
+
+/* --- records --------------------------------------------------------------------- */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.stats dt {
+  font-size: var(--text-caption);
+  color: var(--color-ink-soft);
+}
+
+.stats dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.recent li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.recent .when {
+  min-width: 7.5em;
+}
+
+.recent .when,
+.soft {
+  color: var(--color-ink-soft);
+}
+
+/* --- the tutorial ----------------------------------------------------------------- */
+
+.tutorial-intro {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tutorial-count {
+  color: var(--color-ink-soft);
+  white-space: nowrap;
+}
+
+/* Room for the longest text, so the board keeps its size from step to step. */
+.tutorial-text {
+  min-height: 6.4em;
+}
+
+.tutorial-board {
+  height: min(260px, 36vh);
+}
+
+.tutorial-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* --- このゲームについて, ホーム画面に追加 ---------------------------------------- */
+
+.about-section p {
+  margin: 0 0 8px;
+}
+
+.about-portal-link,
+.about-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: inherit;
+}
+
+.about-portal-icon {
+  border-radius: 7px;
+}
+
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.license-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.license-item {
+  padding: 10px 0;
+  border-top: 1px solid var(--color-rule);
+}
+
+.license-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.license-name {
+  font-weight: 700;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.license-version,
+.license-item .license-meta {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-ink-soft);
+}
+
+.license-item summary {
+  min-height: 32px;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+
+.license-text {
+  max-height: 240px;
+  margin: 8px 0 0;
+  padding: 8px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--color-page);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.install-steps ol {
+  margin: 8px 0;
+  padding-left: 1.4em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

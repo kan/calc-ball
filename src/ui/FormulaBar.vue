@@ -1,0 +1,130 @@
+<script setup lang="ts">
+/**
+ * The target, the formula being made and what is left (DESIGN.md chapter 9).
+ * A chosen number or operator in the slots can be tapped to let it go.
+ */
+import { computed } from "vue";
+import {
+  type BubbleId,
+  type BubbleSet,
+  MAX_TARGET,
+  MIN_TARGET,
+  OPERATORS,
+} from "../core/model";
+import { poolOf } from "../core/rules";
+import { type Selection, formulaSlots } from "../core/selection";
+import { OPERATOR_NAMES, bubbleName, bubbleText } from "./labels";
+import { type JudgedFormula } from "./use-formula";
+
+const props = defineProps<{
+  bubbles: BubbleSet;
+  remaining: readonly BubbleId[];
+  selection: Selection;
+  judged?: JudgedFormula;
+  /** Undefined shows 「？」: the first formula decides it. */
+  target?: number;
+  /** The true target is hidden: the one shown is provisional. */
+  provisional: boolean;
+  disabled: boolean;
+}>();
+
+const emit = defineEmits<{ choose: [id: BubbleId] }>();
+
+/** The formula just judged stays in the slots for a moment. */
+const slots = computed(
+  () => props.judged?.move ?? formulaSlots(props.bubbles, props.selection),
+);
+
+const result = computed(() => {
+  if (!props.judged) return "";
+  return props.judged.answer === undefined ? "×" : String(props.judged.answer);
+});
+
+const spoken = computed(() => {
+  if (!props.judged) return "";
+  const formula = props.judged.move
+    .map((id) => bubbleName(props.bubbles, id))
+    .join(" ");
+  const { answer, matches } = props.judged;
+  if (answer === undefined) return `${formula} は割り切れません`;
+  return `${formula} は ${answer}。${matches ? "消えました" : "目標と違います"}`;
+});
+
+const operatorsLeft = computed(() => {
+  const { operators } = poolOf(props.bubbles, props.remaining);
+  return OPERATORS.map((operator, i) => ({ operator, count: operators[i] }));
+});
+
+const targetName = computed(() => {
+  if (props.target === undefined) {
+    return `目標はまだ分かりません。答えは ${MIN_TARGET} から ${MAX_TARGET} です`;
+  }
+  return `${props.provisional ? "仮の目標" : "目標"} ${props.target}`;
+});
+</script>
+
+<template>
+  <section class="formula-bar" aria-label="目標と式">
+    <div class="formula-row">
+      <p
+        class="target"
+        :class="{ provisional }"
+        role="img"
+        :aria-label="targetName"
+      >
+        <small>{{
+          target !== undefined && provisional ? "仮の目標" : "目標"
+        }}</small>
+        <strong>{{ target ?? "？" }}</strong>
+      </p>
+      <div
+        class="slots"
+        :class="{
+          miss: judged && !judged.matches,
+          hit: judged?.matches,
+        }"
+      >
+        <template v-for="(id, i) in slots" :key="i">
+          <button
+            v-if="id !== undefined"
+            type="button"
+            class="slot filled"
+            :class="{ 'slot-operator': i === 1 }"
+            :disabled="disabled || judged !== undefined"
+            :aria-label="`${bubbleName(bubbles, id)} の選択を外す`"
+            @click="emit('choose', id)"
+          >
+            {{ bubbleText(bubbles, id) }}
+          </button>
+          <span
+            v-else
+            class="slot"
+            :class="{ 'slot-operator': i === 1 }"
+            aria-hidden="true"
+          ></span>
+        </template>
+        <span class="equals" aria-hidden="true">=</span>
+        <span class="slot result" aria-hidden="true">{{ result }}</span>
+        <span class="visually-hidden" role="status">{{ spoken }}</span>
+      </div>
+    </div>
+    <div class="left-row">
+      <span class="left-count">残り {{ remaining.length }}</span>
+      <span v-if="target === undefined" class="range-note">
+        答えは {{ MIN_TARGET }}〜{{ MAX_TARGET }}
+      </span>
+      <ul class="operators-left" aria-label="残っている演算子">
+        <li
+          v-for="{ operator, count } in operatorsLeft"
+          :key="operator"
+          :class="{ none: count === 0 }"
+          :aria-label="`${OPERATOR_NAMES[operator]} ${count} 個`"
+        >
+          <b aria-hidden="true">{{ operator }}</b><span aria-hidden="true">{{
+            count
+          }}</span>
+        </li>
+      </ul>
+    </div>
+  </section>
+</template>
