@@ -16,7 +16,7 @@ import type { LicenseEntry, LicenseUse } from "../src/ui/licenses.ts";
 
 /**
  * What generateSW inlines into the service worker: the names marked in
- * dist/workbox-*.js ("workbox:<name>:"). scripts/check-sw-licenses.ts fails
+ * the built workbox-*.js ("workbox:<name>:"). scripts/check-sw-licenses.ts fails
  * the build when the workbox options change them.
  */
 export const SERVICE_WORKER_PACKAGES = [

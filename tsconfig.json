@@ -15,7 +15,13 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "types": ["node"]
+    // Env and the Workers runtime come from `cf workers types`
+    // (npm run cf-typegen), made from cloudflare.config.ts; not in git.
+    "types": [
+      "./.cloudflare/types/index.d.ts",
+      "@cloudflare/vitest-plugin/types",
+      "node"
+    ]
   },
   "include": [
     "src/**/*.ts",

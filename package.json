@@ -4,22 +4,30 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.19"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --mode development",
     "dev:all": "node scripts/dev.mjs",
     "dev:roji": "roji run calc-ball -- node scripts/dev.mjs",
-    "build": "vue-tsc --noEmit && vite build && node scripts/check-sw-licenses.ts",
-    "typecheck": "vue-tsc --noEmit",
+    "build": "npm run typecheck && vite build --mode development && node scripts/check-sw-licenses.ts",
+    "build:dev": "npm run typecheck && vite build --mode dev && node scripts/check-sw-licenses.ts",
+    "typecheck": "npm run cf-typegen && vue-tsc --noEmit",
+    "cf-typegen": "cf workers types --mode development",
+    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local --mode development",
+    "db:migrate:dev": "cf d1 migrations apply b9944284-e475-4ed2-b7ee-85d2049b87d0 --mode dev",
+    "deploy:dev": "npm run build:dev && npm run db:migrate:dev && cf deploy --prebuilt --mode dev --no-provision",
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "measure": "tsx scripts/measure-generator.ts"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.0",
+    "@cloudflare/vitest-plugin": "^1.13.0",
     "@types/node": "^26.6.11",
     "@vitejs/plugin-vue": "^6.1.1",
+    "cf": "^1.2.0",
     "prettier": "^3.10.2",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",

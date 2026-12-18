@@ -1,6 +1,7 @@
 import { createApp } from "vue";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App.vue";
+import { startId } from "./ui/auth";
 import { browserStorage } from "./ui/browser-storage";
 import { startInstallOffer } from "./ui/install";
 import { shouldReloadForStaleChunk } from "./ui/stale-chunk";
@@ -9,6 +10,8 @@ import "./styles.css";
 // Before mounting: the browser's install prompt may come before the screens.
 startInstallOffer();
 createApp(App).mount("#app");
+// The kan-game.app ID (src/ui/auth.ts). The board does not wait for it.
+startId();
 
 // The service worker (vite.config.ts): offline starts. Registered once the
 // page has loaded, so its download does not compete with the first board. A

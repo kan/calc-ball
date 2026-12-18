@@ -7,9 +7,13 @@ import { SERVICE_WORKER_PACKAGES } from "./licenses-plugin.ts";
  * with must be the ones licenses.json lists (SERVICE_WORKER_PACKAGES).
  * vite-plugin-pwa writes the worker after the bundle the licences plugin sees,
  * so only the output can tell. Each workbox module leaves "workbox:<name>:"
- * in dist/workbox-*.js.
+ * in workbox-*.js, which @cloudflare/vite-plugin writes with the screen's
+ * other files under .cloudflare/output (what `cf deploy --prebuilt` uploads).
  */
-const dist = path.resolve(import.meta.dirname, "../dist");
+const dist = path.resolve(
+  import.meta.dirname,
+  "../.cloudflare/output/v1/workers/default/assets",
+);
 const runtime = fs.readdirSync(dist).filter((f) => /^workbox-.*\.js$/.test(f));
 if (runtime.length === 0) throw new Error("check-sw-licenses: no workbox-*.js");
 const built = new Set<string>();

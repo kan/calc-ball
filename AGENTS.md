@@ -12,6 +12,7 @@ kan-game.app のゲームの 1 つとして公開します。技術構成・ID �
 | --- | --- |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | ゲームのルール、設計原則、画面、難易度、ヒントの正本 |
 | [`docs/DATA_CONTRACT.md`](docs/DATA_CONTRACT.md) | 問題 ID、保存データ、API、D1 の契約の正本 |
+| [`docs/DEPLOY.md`](docs/DEPLOY.md) | 環境、mode、ビルドの出力、デプロイとマイグレーションの手順 |
 | [`docs/prototype/SPEC.md`](docs/prototype/SPEC.md) | 試作の仕様（参考。正本ではない） |
 | [`docs/ART_REQUEST.md`](docs/ART_REQUEST.md) | Codex に委託する画像素材の依頼文 |
 | kan/game の `docs/GAME_GUIDE.md` | kan-game.app のゲームに共通の構成と、ID 基盤への接続 |
@@ -37,6 +38,18 @@ TypeScript、Vue 3、Vite、Cloudflare Workers + Static Assets、D1、Vitest を
 - 小規模で十分にテストできる実装で済む場合は、外部依存を足さないでください。物理エンジンと状態管理のライブラリは入れません
 - Web フォントを読み込みません（姉妹作と同じく端末の丸ゴシックを使います）
 
+### Cloudflare の構成（cf CLI）
+
+姉妹作と違い、wrangler を使わず、最初から cf CLI で組んでいます（#6）。手順は [`docs/DEPLOY.md`](docs/DEPLOY.md) にあります。
+
+- Worker の設定は `cloudflare.config.ts` に書きます。`wrangler.jsonc` を置かないでください。依存に `wrangler` を足さないでください
+- 画面と Worker は `@cloudflare/vite-plugin` 2.x でまとめてビルドします。出力は `.cloudflare/output/` で、`dist/` ではありません
+- **`cloudflare.config.ts` は mode で Worker を書き分けます。** ローカルは `development`（Vite が `local` という mode 名を断るため。kan/game の `local` とは名前が違います）、開発環境は `dev` です。`production` はまだ書いておらず、指定すると止まります
+- **`vite`、`vite build`、`cf` を呼ぶ script には必ず `--mode` を付けてください。** `--mode` を省いたときの mode は、`vite build` が `production`、`cf` がシェルに残った `CLOUDFLARE_ENV` です
+- VitePWA など画面だけのプラグインは、`applyToEnvironment` で `client` に絞ってください。絞らないと Worker の出力にも入ります
+- `cloudflare.config.ts` から `src/worker/` のファイルを import しないでください。dev サーバーで Worker がそのファイルを読めなくなります（kan/ratatoskr）。同じ値（cron の式など）は両方に書き、テストで一致を確かめます
+- `Env` の型は `npm run cf-typegen`（`cf workers types`）が `.cloudflare/types/` に作ります。git には入れません。`npm run typecheck` と `npm run build` が先に作ります
+
 ## ローカルの開発サーバー
 
 ID 基盤（kan/game の `cf dev`）とゲーム（`vite`）を `scripts/dev.mjs` が一括で起動します。取り決めは kan/game の `docs/GAME_GUIDE.md`「ローカルの開発」を正とし、NYORO-RIN の `scripts/dev.mjs` を手本にします。
@@ -46,10 +59,12 @@ ID 基盤（kan/game の `cf dev`）とゲーム（`vite`）を `scripts/dev.mjs
 | `npm run dev:roji` | [roji](https://github.com/kan/roji) を通して起動する |
 | `npm run dev:all` | roji なしで起動する。画面は `http://localhost:5173` |
 
-- `command -v roji` が成功し、`roji health` が「正常」を返す環境では、`npm run dev:roji` を使ってください。その環境では `npm run dev:all`、`vite`、`wrangler dev` を直接実行しないでください（ポートが他のプロジェクトと衝突するため）
+- `command -v roji` が成功し、`roji health` が「正常」を返す環境では、`npm run dev:roji` を使ってください。その環境では `npm run dev:all`、`vite`、`cf dev` を直接実行しないでください（ポートが他のプロジェクトと衝突するため）
 - 開く URL は、起動時の出力か `roji routes` で確かめてください。決め打ちしないでください
 - kan/game はこのリポジトリの隣（`../game`）に置きます。別の場所なら `KAN_GAME_DIR` で指定します
+- 初回は、ローカルの D1 に `npm run db:migrate:local` を当ててください。D1 は `.cloudflare/state/` に置かれます
 - ログインを省く仕組みは作りません。ローカルでも本番と同じ経路で ID を発行し、検証します
+- dev サーバーの Worker へ渡す値（画面のオリジン、kan/game のローカルの公開鍵）は、`scripts/dev.mjs` が `CALC_DEV_VARS` で `vite.config.ts` に渡します。`.dev.vars` や `.env` に書いても、`cloudflare.config.ts` の値は打ち消されません（kan/fushihara.net#69）
 
 ## アーキテクチャ
 
@@ -134,7 +149,7 @@ board / number / operator / target / formula（式）/ move（1 組を消す手�
 
 Solver や Generator の不具合を直すときは、その盤面か seed を回帰テストに足してください。アニメーションの時間に依存するテストは避けてください。
 
-テストは Node の project と、Worker の project（`@cloudflare/vitest-plugin`）に分けます。旧名の `@cloudflare/vitest-pool-workers` を入れないでください。
+テストは Node の project と、Worker の project（`@cloudflare/vitest-plugin`）に分けます。旧名の `@cloudflare/vitest-pool-workers` を入れないでください。Worker のテストは `tests/worker-*.test.ts` に置き、`cloudflare.config.ts`（mode `test`）の Worker を、メモリ上の D1 で動かします。
 
 ## アクセシビリティ
 
