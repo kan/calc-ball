@@ -1116,11 +1116,61 @@ dialog::backdrop {
 
 /* Room for the longest text, so the board keeps its size from step to step. */
 .tutorial-text {
-  min-height: 6.4em;
+  min-height: 8em;
 }
 
+.tutorial-text p {
+  margin: 0;
+}
+
+/* What to do now, apart from the explanation. */
+.tutorial-text .tutorial-task {
+  margin-top: 4px;
+  font-weight: 700;
+}
+
+/* A button named in the text, with the icon to look for. */
+.tutorial-button-name {
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--color-accent);
+}
+
+.tutorial-button-name .ui-icon {
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: 2px;
+  vertical-align: -0.25em;
+}
+
+/* Where the dialog scrolls all the same (a phone on its side), the button to
+ * press stays at its lower edge. */
+.tutorial-actions.pinned {
+  position: sticky;
+  z-index: 4;
+  bottom: 12px;
+}
+
+/* The button to press: the ring and the beckoning of the bubbles to choose. */
+.tutorial-actions .beckoning {
+  box-shadow:
+    0 0 0 3px var(--color-surface),
+    0 0 0 6px var(--color-hint);
+  animation: beckon-button 1s ease-in-out infinite alternate;
+}
+
+/* Less than a bubble's, as the button is much wider. */
+@keyframes beckon-button {
+  to {
+    transform: scale(1.05);
+  }
+}
+
+/* On a low screen it gives way, so the buttons below stay in view: 440px is
+ * what the dialog needs besides it, with the longest text at 320px wide. */
 .tutorial-board {
-  height: min(260px, 36vh);
+  height: clamp(120px, 100vh - 440px, min(260px, 36vh));
+  height: clamp(120px, 100dvh - 440px, min(260px, 36dvh));
 }
 
 .tutorial-actions {

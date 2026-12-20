@@ -28,34 +28,44 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [] }>();
 
+/**
+ * `bubbles` are the ones to choose. A step without them is done with its
+ * button, named as under the real board (App.vue) so it is found again there.
+ */
 const WORDS: Readonly<
-  Record<TutorialStep["id"], { title: string; text: string }>
+  Record<TutorialStep["id"], { title: string; text: string; bubbles?: string }>
 > = {
   add: {
     title: "目標の数を作る",
-    text: "数字 2 つと演算子 1 つで、目標の 10 を作ります。光っている 7 と ＋ と 3 を選んでください。順番は自由です。",
+    text: "数字 2 つと演算子 1 つで、目標の 10 を作ります。選ぶ順番は自由です。",
+    bubbles: "7 と ＋ と 3",
   },
   subtract: {
     title: "大きい数から引く",
-    text: "引き算と割り算は、いつも大きい数から計算します。13 と − と 3 を、好きな順に選んでください。",
+    text: "引き算と割り算は、いつも大きい数から計算します。どの順に選んでも 13 − 3 です。",
+    bubbles: "13 と − と 3",
   },
   undo: {
-    title: "元に戻す",
-    text: "組み合わせを間違えたら、元に戻せます。何度使っても減点されません。下の「元に戻す」を押してください。",
+    title: "間違えたら戻す",
+    text: "組み合わせを間違えたら、1 組ずつ戻せます。何度使っても減点されません。",
   },
   redo: {
-    title: "やり直す",
-    text: "戻しすぎたら「やり直す」で進められます。押してください。",
+    title: "戻しすぎたらやり直す",
+    text: "13 と − と 3 が盤面に戻りました。戻しすぎたときは、もう一度進められます。",
   },
   large: {
     title: "大きい数から見る",
-    text: "目標より大きい数は、足し算とかけ算に使えないので、相手が少なくなります。40 の相手は 4 だけです。40 ÷ 4 を作ってください。",
+    text: "目標より大きい数は、足し算とかけ算に使えないので、相手が少なくなります。40 の相手は 4 だけです。",
+    bubbles: "40 と ÷ と 4",
   },
   last: {
     title: "最後の 1 組",
-    text: "相手が 1 つしかない組から消していくと、最後まで消しきれます。残りを全部消してください。",
+    text: "相手が 1 つしかない組から消していくと、最後まで消しきれます。",
+    bubbles: "5 と × と 2",
   },
 };
+
+const BUTTONS = { undo: "戻す", redo: "やり直す" } as const;
 
 const puzzle = shallowRef(TUTORIAL_PUZZLE);
 const phase = ref<"intro" | "step" | "done">(
@@ -87,6 +97,8 @@ const { onCancel, onDialogClick } = useModalDialog(
 
 function advance(next: Play.PlayBoard): void {
   formula.clear();
+  // What was said about the last step does not fit the next one.
+  formula.say("");
   board.value = next;
   if (index.value < TUTORIAL_STEPS.length - 1) {
     index.value += 1;
@@ -99,8 +111,13 @@ function advance(next: Play.PlayBoard): void {
 
 function choose(id: number): void {
   if (phase.value !== "step") return;
-  if (canChoose(step.value, id)) formula.choose(id);
-  else formula.say("光っているところを押してください");
+  const current = step.value;
+  if (canChoose(current, id)) formula.choose(id);
+  else if (current.action === "formula") {
+    formula.say("光っているバブルを押してください");
+  } else {
+    formula.say(`盤面の下の「${BUTTONS[current.action]}」を押してください`);
+  }
 }
 
 function undo(): void {
@@ -163,7 +180,21 @@ function redo(): void {
       </template>
 
       <template v-else-if="phase === 'step'">
-        <p class="tutorial-text" role="status">{{ WORDS[step.id].text }}</p>
+        <div class="tutorial-text" role="status">
+          <p>{{ WORDS[step.id].text }}</p>
+          <p class="tutorial-task">
+            <template v-if="step.action === 'formula'">
+              光っている {{ WORDS[step.id].bubbles }} を選んでください。
+            </template>
+            <template v-else>
+              盤面の下で光っている
+              <span class="tutorial-button-name"
+                ><UiIcon :name="step.action" />{{ BUTTONS[step.action] }}</span
+              >
+              を押してください。
+            </template>
+          </p>
+        </div>
         <FormulaBar
           :bubbles="puzzle"
           :remaining="remaining"
@@ -189,22 +220,25 @@ function redo(): void {
             {{ formula.notice.value }}
           </p>
         </div>
-        <div class="tutorial-actions">
+        <div
+          class="tutorial-actions"
+          :class="{ pinned: step.action !== 'formula' }"
+        >
           <button
             type="button"
-            :class="{ primary: step.action === 'undo' }"
+            :class="{ 'primary beckoning': step.action === 'undo' }"
             :disabled="step.action !== 'undo'"
             @click="undo"
           >
-            <UiIcon name="undo" />元に戻す
+            <UiIcon name="undo" />{{ BUTTONS.undo }}
           </button>
           <button
             type="button"
-            :class="{ primary: step.action === 'redo' }"
+            :class="{ 'primary beckoning': step.action === 'redo' }"
             :disabled="step.action !== 'redo'"
             @click="redo"
           >
-            <UiIcon name="redo" />やり直す
+            <UiIcon name="redo" />{{ BUTTONS.redo }}
           </button>
         </div>
       </template>
@@ -213,7 +247,11 @@ function redo(): void {
         <div class="tutorial-intro">
           <MascotFigure pose="happy" />
           <p role="status">
-            これで基本はおしまいです。迷ったら、電球のボタンでヒントを見られます。
+            これで基本はおしまいです。迷ったら、盤面の下の
+            <span class="tutorial-button-name"
+              ><UiIcon name="hint" />ヒント</span
+            >
+            を押してください。
           </p>
         </div>
         <div class="dialog-actions">
