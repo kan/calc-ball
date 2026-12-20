@@ -82,6 +82,8 @@ docs/
 
 送信キュー、プレイログとその集計、`use-online.ts` は、段階 2（DESIGN.md 15.2）で作ります。まだありません。
 
+`src/core/lab/`、`src/LabApp.vue`、`src/ui/use-long-play.ts` は、1 問を長くする案（#8）を試遊するための試作です。`?lab` で開き、メニューの「試作: 長い問題」からも入れます。保存も記録もせず、DESIGN.md の仕様ではありません。案が決まったら、本番の実装に置き換えて消します。
+
 ### Core
 
 - 可能な限り pure TypeScript で書き、ブラウザ、Web Worker、Cloudflare Workers、テストのどこからでも使えるようにします

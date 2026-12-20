@@ -503,6 +503,24 @@ button.plain,
   outline-offset: 5px;
 }
 
+/* Under a pile (the prototype of src/core/lab/): behind the bubbles that can
+ * be chosen, paler, with its number in the part that shows below. */
+.bubble.under,
+.bubble.under.operator {
+  z-index: 0;
+}
+
+.under .face {
+  place-items: end center;
+  padding-bottom: calc(var(--size) * 0.05);
+  font-size: calc(var(--size) * 0.34);
+  filter: saturate(0.7);
+}
+
+.under.operator .face {
+  font-size: calc(var(--size) * 0.4);
+}
+
 .burst .face {
   animation: burst 0.42s ease-out forwards;
 }
