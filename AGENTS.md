@@ -64,7 +64,7 @@ ID 基盤（kan/game の `cf dev`）とゲーム（`vite`）を `scripts/dev.mjs
 - kan/game はこのリポジトリの隣（`../game`）に置きます。別の場所なら `KAN_GAME_DIR` で指定します
 - 初回は、ローカルの D1 に `npm run db:migrate:local` を当ててください。D1 は `.cloudflare/state/` に置かれます
 - ログインを省く仕組みは作りません。ローカルでも本番と同じ経路で ID を発行し、検証します
-- dev サーバーの Worker へ渡す値（画面のオリジン、kan/game のローカルの公開鍵）は、`scripts/dev.mjs` が `CALC_DEV_VARS` で `vite.config.ts` に渡します。`.dev.vars` や `.env` に書いても、`cloudflare.config.ts` の値は打ち消されません（kan/fushihara.net#69）
+- dev サーバーの Worker へ渡す値（画面のオリジン、kan/game のローカルの公開鍵）は、`scripts/dev.mjs` が `CALC_DEV_VARS` で `vite.config.ts` に渡します。`.dev.vars` や `.env` に書いても、`cloudflare.config.ts` の値は打ち消されません（kan/fushihara.net#69）。そのため、GAME_GUIDE にある vars の衝突の検出は入れません
 
 ## アーキテクチャ
 
@@ -79,6 +79,8 @@ scripts/      dev.mjs、ライセンス一覧、Generator の計測、プレイ�
 tests/
 docs/
 ```
+
+送信キュー、プレイログとその集計、`use-online.ts` は、段階 2（DESIGN.md 15.2）で作ります。まだありません。
 
 ### Core
 
@@ -116,7 +118,7 @@ board / number / operator / target / formula（式）/ move（1 組を消す手�
 2. 経過時間に上限を付ける。タブの復帰後や処理落ちの後に、バブルが飛ばないようにする
 3. 速さの変更は、向きを保ったまま係数から計算し直す。前の速度に倍率を掛けない
 4. `pointercancel` と `lostpointercapture` でも、触れている状態を必ず解く。解き忘れると盤面が止まったままになる
-5. 盤面を作り直した後に、古い盤面の `setTimeout` やアニメーションの終了が新しい盤面を触らないようにする（世代の番号で確かめる）
+5. 盤面を作り直した後に、古い盤面の `setTimeout` やアニメーションの終了が新しい盤面を触らないようにする（タイマーを止めるか、世代の番号で確かめる）
 6. 演算子の置き場所は試遊で見直す予定なので（DESIGN.md 第 17 章）、演算子の選択を Core への操作要求にまとめ、バブルの描画や動きに結び付けない
 7. 指の操作の認識と、ゲームの操作（数字を選ぶ、選択を外す）を分ける
 8. ブラウザの標準操作の抑制は、盤面だけに限る
@@ -177,7 +179,7 @@ Solver や Generator の不具合を直すときは、その盤面か seed を�
 - 変更を完了と判断する前に、`npm run format:check`、`npm run typecheck`、関連テスト、`npm run build` を実行してください
 - **デプロイ、リモートの D1 への操作、secret の登録、kan/game の変更は、利用者の承認を得てから行ってください**
 - 適用済みのマイグレーションを書き換えないでください
-- この repo は公開します。issue、コミット、PR に、感想の本文、ID の一部、`playId` を載せないでください
+- この repo は公開しています。issue、コミット、PR に、感想の本文、ID の一部、`playId` を載せないでください
 
 ## スコープ
 
