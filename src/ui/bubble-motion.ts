@@ -13,6 +13,13 @@ export interface Body {
   readonly id: number;
   readonly operator: boolean;
   radius: number;
+  /**
+   * Room kept around it besides its radius, as a share of the radius: the
+   * bubbles of a pile show under it (src/core/lab/long-puzzle.ts).
+   */
+  readonly pad?: number;
+  /** Bubbles of one group take over each other's place as they come and go. */
+  readonly group?: number;
   x: number;
   y: number;
   /** The direction, of length 1. The speed is worked out from `pace`. */
@@ -43,11 +50,17 @@ const MAX_FRAME_MS = 50;
 
 const MAX_RADIUS = 31;
 const MIN_RADIUS = 17;
-const OPERATOR_SCALE = 0.82;
+export const OPERATOR_SCALE = 0.82;
 /** The share of the board the bubbles may cover, so they can drift apart. */
 const MAX_COVER = 0.46;
 const PLACE_TRIES = 60;
 const RELAX_PASSES = 240;
+
+/**
+ * How far each bubble of a pile shows below the one above, in radii (the
+ * prototype of src/core/lab/).
+ */
+export const PILE_STEP = 0.75;
 
 /** A touch this far outside the edge still takes the bubble. */
 export const TOUCH_MARGIN = 12;
@@ -75,13 +88,26 @@ export function bubbleAt(
   let nearest = Infinity;
   for (const body of bodies) {
     const distance = Math.hypot(body.x - point.x, body.y - point.y);
-    const reach = Math.max(body.radius + TOUCH_MARGIN, MIN_TOUCH_RADIUS);
-    if (distance <= reach && distance < nearest) {
+    const within = Math.max(body.radius + TOUCH_MARGIN, MIN_TOUCH_RADIUS);
+    if (distance <= within && distance < nearest) {
       found = body.id;
       nearest = distance;
     }
   }
   return found;
+}
+
+/** What the board shows of a bubble. */
+export interface ShownBubble {
+  readonly id: number;
+  readonly operator: boolean;
+  readonly pad?: number;
+  readonly group?: number;
+}
+
+/** How far from its centre a bubble keeps the others. */
+function reach(body: Body): number {
+  return body.radius * (1 + (body.pad ?? 0));
 }
 
 export class BubbleMotion {
@@ -117,18 +143,38 @@ export class BubbleMotion {
     this.relax();
   }
 
-  /** Shows exactly these bubbles: the gone ones leave, new ones find a place. */
-  show(
-    bubbles: readonly { readonly id: number; readonly operator: boolean }[],
-  ): void {
+  /**
+   * Shows exactly these bubbles: the gone ones leave, new ones find a place.
+   * A new one of a group that had a bubble here takes over its place.
+   */
+  show(bubbles: readonly ShownBubble[]): void {
     const ids = new Set(bubbles.map(({ id }) => id));
-    for (const id of [...this.bodies.keys()]) {
-      if (!ids.has(id)) this.bodies.delete(id);
+    const left = new Map<number, Body>();
+    for (const [id, body] of [...this.bodies]) {
+      if (ids.has(id)) continue;
+      if (body.group !== undefined) left.set(body.group, body);
+      this.bodies.delete(id);
     }
     const added = bubbles.filter(({ id }) => !this.bodies.has(id));
     if (added.length === 0) return;
-    for (const { id, operator } of added) this.place(id, operator);
+    for (const bubble of added) {
+      const before =
+        bubble.group === undefined ? undefined : left.get(bubble.group);
+      if (before) this.takeOver(bubble, before);
+      else this.place(bubble);
+    }
     this.relax();
+  }
+
+  private takeOver(bubble: ShownBubble, before: Body): void {
+    this.bodies.set(bubble.id, {
+      ...before,
+      id: bubble.id,
+      operator: bubble.operator,
+      radius: this.radiusOf(bubble.operator),
+      pad: bubble.pad ?? 0,
+      group: bubble.group,
+    });
   }
 
   private radiusOf(operator: boolean): number {
@@ -138,8 +184,8 @@ export class BubbleMotion {
   }
 
   /** The roomiest of some random places. */
-  private place(id: number, operator: boolean): void {
-    const radius = this.radiusOf(operator);
+  private place({ id, operator, pad = 0, group }: ShownBubble): void {
+    const radius = this.radiusOf(operator) * (1 + pad);
     let best: Point = { x: this.width / 2, y: this.height / 2 };
     let most = -Infinity;
     for (let i = 0; i < PLACE_TRIES; i += 1) {
@@ -151,7 +197,7 @@ export class BubbleMotion {
       for (const other of this.bodies.values()) {
         const gap =
           Math.hypot(other.x - point.x, other.y - point.y) -
-          other.radius -
+          reach(other) -
           radius;
         room = Math.min(room, gap);
       }
@@ -164,7 +210,9 @@ export class BubbleMotion {
     this.bodies.set(id, {
       id,
       operator,
-      radius,
+      radius: this.radiusOf(operator),
+      pad,
+      group,
       x: best.x,
       y: best.y,
       ux: Math.cos(angle),
@@ -187,7 +235,7 @@ export class BubbleMotion {
   }
 
   private keepInside(body: Body): void {
-    const { radius } = body;
+    const radius = reach(body);
     body.x = clamp(body.x, radius, Math.max(radius, this.width - radius));
     body.y = clamp(body.y, radius, Math.max(radius, this.height - radius));
   }
@@ -206,7 +254,7 @@ export class BubbleMotion {
       if (isFixed(body)) continue;
       body.x += body.ux * body.pace * speed * seconds;
       body.y += body.uy * body.pace * speed * seconds;
-      const { radius } = body;
+      const radius = reach(body);
       if (body.x < radius) body.ux = Math.abs(body.ux);
       if (body.x > this.width - radius) body.ux = -Math.abs(body.ux);
       if (body.y < radius) body.uy = Math.abs(body.uy);
@@ -249,9 +297,9 @@ function separate(
 ): Point | undefined {
   let dx = b.x - a.x;
   let dy = b.y - a.y;
-  const reach = a.radius + b.radius;
+  const apart = reach(a) + reach(b);
   let distance = Math.hypot(dx, dy);
-  if (distance >= reach) return undefined;
+  if (distance >= apart) return undefined;
   if (distance < 0.01) {
     // On the very same spot: any direction will do.
     const angle = random() * Math.PI * 2;
@@ -262,7 +310,7 @@ function separate(
     dx /= distance;
     dy /= distance;
   }
-  const overlap = reach - distance;
+  const overlap = apart - distance;
   const aShare = aFixed ? 0 : bFixed ? 1 : 0.5;
   a.x -= dx * overlap * aShare;
   a.y -= dy * overlap * aShare;

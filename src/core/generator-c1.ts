@@ -54,7 +54,7 @@ function smallFactors(target: number): number[] {
  * without factors has 1 × target as its only multiplication, which is seen
  * at once, so it gets no second one.
  */
-function drawOperators(
+export function drawOperators(
   count: number,
   target: number,
   random: RandomSource,
@@ -70,7 +70,7 @@ function drawOperators(
 }
 
 /** Two numbers that make the target with the operator. */
-function drawFormula(
+export function drawFormula(
   target: number,
   operator: Operator,
   random: RandomSource,

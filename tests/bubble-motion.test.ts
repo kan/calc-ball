@@ -102,6 +102,42 @@ describe("the bubbles' places", () => {
   });
 });
 
+describe("piles (the prototype of src/core/lab/)", () => {
+  it("puts the next bubble of a pile where the one above it was", () => {
+    const random = createWideSeededRandom("piles");
+    const motion = new BubbleMotion({ numbers: 4, operators: 2 }, () =>
+      random.next(),
+    );
+    motion.resize(336, 420);
+    motion.show([
+      { id: 0, operator: false, pad: 0.75, group: 0 },
+      { id: 4, operator: true, group: 1 },
+    ]);
+    const { x, y } = motion.bodies.get(0)!;
+    motion.show([
+      { id: 1, operator: false, group: 0 },
+      { id: 4, operator: true, group: 1 },
+    ]);
+    expect(motion.bodies.has(0)).toBe(false);
+    expect(motion.bodies.get(1)).toMatchObject({ x, y, pad: 0 });
+  });
+
+  it("keeps the room of a pile free of the others", () => {
+    const random = createWideSeededRandom("room");
+    const motion = new BubbleMotion({ numbers: 4, operators: 2 }, () =>
+      random.next(),
+    );
+    motion.resize(200, 200);
+    motion.show([
+      { id: 0, operator: false, pad: 1.5, group: 0 },
+      { id: 1, operator: false, group: 1 },
+    ]);
+    const [a, b] = [motion.bodies.get(0)!, motion.bodies.get(1)!];
+    const distance = Math.hypot(a.x - b.x, a.y - b.y);
+    expect(distance).toBeGreaterThanOrEqual(a.radius * 2.5 + b.radius - 0.01);
+  });
+});
+
 describe("the drift (DESIGN.md chapter 8)", () => {
   it("stands still at speed 0", () => {
     const motion = board("still");

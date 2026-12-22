@@ -94,6 +94,11 @@ function isChecked(event: Event): boolean {
 }
 
 /** The browser's install prompt, or the steps on iPhone and iPad. */
+/** The board is saved as it is, and comes back on the way back. */
+function openLab(): void {
+  window.location.href = `${window.location.pathname}?lab`;
+}
+
 function install(): void {
   if (installOffer.value === "steps") {
     page.value = "install";
@@ -175,6 +180,11 @@ async function copySeed(): Promise<void> {
           </button>
           <button type="button" @click="page = 'about'">
             <UiIcon name="about" />このゲームについて
+          </button>
+          <!-- The prototype of longer puzzles (issue #8), until it is
+               decided. -->
+          <button type="button" @click="openLab">
+            <UiIcon name="next" />試作: 長い問題
           </button>
         </nav>
         <!-- Shown only where the play screen is too short for it at its foot
