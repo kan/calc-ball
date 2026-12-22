@@ -1,12 +1,13 @@
 /**
- * Generator c2: 中級 with 補充 (DESIGN.md 3.1 and 14.1). It makes no other
- * difficulty; those stay with c1. The sets are drawn as c1 draws them, then
- * an order to take them off, and then an order for the bubbles to come out
- * that lets it work. Once released it is frozen, as c1 is.
+ * Generator c2: boards with 補充 (DESIGN.md 3.1 and 14.1), for 初級 and 中級.
+ * The sets are drawn as c1 draws them, then an order to take them off, and
+ * then an order for the bubbles to come out that lets it work. Once released
+ * it is frozen, as c1 is.
  */
 import { drawFormula, drawOperators, drawTarget } from "./generator-c1";
 import {
   type BubbleId,
+  type Difficulty,
   type Move,
   OPERATORS,
   type Operator,
@@ -22,16 +23,26 @@ import { clearableTargets, isBoardClearable, takeInTurn } from "./solver";
 import { type TechniqueId, boardSolvableByTechniques } from "./techniques";
 
 export const C2 = "c2";
-export const C2_SETS = 18;
-export const C2_CAPACITY = 24;
+
+/** What a kind of board asks for (DESIGN.md chapter 12). */
+export interface RefillingKind {
+  readonly sets: number;
+  readonly capacity: number;
+  /** Of the first moves, how many percent may, or have to, spoil the clear. */
+  readonly minTrapPercent: number;
+  readonly maxTrapPercent: number;
+}
+
+export const C2_KINDS: Readonly<Record<"easy" | "normal", RefillingKind>> = {
+  easy: { sets: 12, capacity: 24, minTrapPercent: 0, maxTrapPercent: 15 },
+  normal: { sets: 18, capacity: 24, minTrapPercent: 25, maxTrapPercent: 100 },
+};
 
 /** Tries are counted, never timed, so a seed always gives the same board. */
 const MAX_ATTEMPTS = 5000;
 
 /** Named here for the same reason as c1's (src/core/generator-c1.ts). */
 const C2_TECHNIQUES: readonly TechniqueId[] = ["ONLY_PARTNER", "ONLY_OPERATOR"];
-
-const C2_MIN_TRAP_PERCENT = 25;
 
 type Candidate = Required<
   Pick<Puzzle, "target" | "numbers" | "operators" | "refill">
@@ -86,8 +97,12 @@ function withEqualsInIdOrder(
   return order.map((id) => equals.get(bubbleValue(bubbles, id))!.shift()!);
 }
 
-function drawCandidate(target: number, random: RandomSource): Candidate {
-  const formulas = drawOperators(C2_SETS, target, random).map((operator) =>
+function drawCandidate(
+  { sets: count, capacity }: RefillingKind,
+  target: number,
+  random: RandomSource,
+): Candidate {
+  const formulas = drawOperators(count, target, random).map((operator) =>
     drawFormula(target, operator, random),
   );
   const bubbles = {
@@ -99,14 +114,11 @@ function drawCandidate(target: number, random: RandomSource): Candidate {
     ) as unknown as OperatorCounts,
   };
   const sets = shuffled(takeInTurn(bubbles, [], formulas)!, random);
-  const order = drawOrder(sets, C2_CAPACITY, random);
+  const order = drawOrder(sets, capacity, random);
   return {
     target,
     ...bubbles,
-    refill: {
-      capacity: C2_CAPACITY,
-      order: withEqualsInIdOrder(bubbles, order),
-    },
+    refill: { capacity, order: withEqualsInIdOrder(bubbles, order) },
   };
 }
 
@@ -137,7 +149,7 @@ export function measureFirstMoves(
  * Steps 4 to 6 of DESIGN.md 14.1. Almost every candidate has one target
  * only, so that is asked last.
  */
-function isSound(candidate: Candidate): boolean {
+function isSound(kind: RefillingKind, candidate: Candidate): boolean {
   const { target } = candidate;
   // Taking off a whole clear, this is also the check that there is one.
   if (!boardSolvableByTechniques(candidate, target, C2_TECHNIQUES)) {
@@ -145,20 +157,26 @@ function isSound(candidate: Candidate): boolean {
   }
   const { formulas, traps } = measureFirstMoves(candidate, target);
   return (
-    traps * 100 >= formulas * C2_MIN_TRAP_PERCENT &&
+    traps * 100 >= formulas * kind.minTrapPercent &&
+    traps * 100 <= formulas * kind.maxTrapPercent &&
     clearableTargets(fullPool(candidate)).join() === String(target)
   );
 }
 
 /** The target is drawn once and kept through the tries, as in c1. */
-export function generateC2(seed: string): Puzzle {
-  const name = `${C2}:normal`;
+export function generateRefilling(
+  generatorVersion: string,
+  difficulty: Difficulty,
+  kind: RefillingKind,
+  seed: string,
+): Puzzle {
+  const name = `${generatorVersion}:${difficulty}`;
   const target = drawTarget(createWideSeededRandom(`${name}:target:${seed}`));
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const random = createWideSeededRandom(`${name}:${attempt}:${seed}`);
-    const candidate = drawCandidate(target, random);
-    if (!isSound(candidate)) continue;
-    return { generatorVersion: C2, difficulty: "normal", seed, ...candidate };
+    const candidate = drawCandidate(kind, target, random);
+    if (!isSound(kind, candidate)) continue;
+    return { generatorVersion, difficulty, seed, ...candidate };
   }
-  throw new Error(`No normal board within ${MAX_ATTEMPTS} attempts.`);
+  throw new Error(`No ${difficulty} board within ${MAX_ATTEMPTS} attempts.`);
 }

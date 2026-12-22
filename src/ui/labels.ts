@@ -31,7 +31,7 @@ function sizeOf(difficulty: Difficulty): string {
 export const DIFFICULTY_CHOICE_NOTES: Readonly<
   Record<DifficultyChoice, string>
 > = {
-  easy: `${sizeOf("easy")}。どこから消しても、消しきりやすい`,
+  easy: `${sizeOf("easy")}。相手が 1 つの数から消すと、消しきりやすい`,
   normal: `${sizeOf("normal")}。消す順番を読む`,
   hard: `${sizeOf("hard")}。隠れている目標も推理する`,
   random: "3 つの中から、問題ごとに選ばれる",

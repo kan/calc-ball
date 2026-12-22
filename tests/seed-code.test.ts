@@ -31,8 +31,9 @@ describe("seed code (DATA_CONTRACT.md)", () => {
     "NYORO:c1:easy:x",
     "CALC:c9:easy:x",
     "CALC:c1:expert:x",
-    // c2 makes 中級 only.
-    "CALC:c2:easy:x",
+    // c2 does not make 上級, and the prototype's boards have no code.
+    "CALC:c2:hard:x",
+    "CALC:lab-a:hard:x",
     "CALC:c1:easy:",
     "CALC:c1:easy:%E0",
     "CALC:c1:easy:x:y",

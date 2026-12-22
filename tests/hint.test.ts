@@ -8,6 +8,7 @@ import {
   hintFocus,
   lastStage,
 } from "../src/core/hint";
+import { generateTrial } from "../src/core/lab/hard-trial";
 import {
   isCleared,
   isDead,
@@ -17,6 +18,7 @@ import {
   takeOff,
   undo,
 } from "../src/core/play";
+import { openBubbles } from "../src/core/rules";
 import { hintText, nextHintLabel } from "../src/ui/hint-view";
 import { LATE, QUEUED, UNDECIDED, handMade, hidden, played } from "./helpers";
 
@@ -144,6 +146,48 @@ describe("hints before the first set with the target hidden", () => {
     expect(applyHint(newBoard(), hint)).toBeUndefined();
   });
 
+  it("counts the waiting ones, and points only at those on the board", () => {
+    for (let i = 0; i < 20; i += 1) {
+      const waiting = generateTrial("a", `deduce-${i}`);
+      const hint = findHint(waiting, newBoard())!;
+      if (hint.kind !== "deduce") throw new Error(hint.kind);
+      const divisions = waiting.operators[3];
+      expect(hint).toMatchObject({ count: divisions, queued: true });
+      const out = openBubbles(waiting, []);
+      expect(out).toEqual(
+        expect.arrayContaining([...hint.divisions, ...hint.largest]),
+      );
+      // Every number on the board above the smallest of the largest is lit,
+      // and of those equal to it as many as there is room for.
+      const smallest = waiting.numbers.slice(-divisions)[0];
+      const above = waiting.numbers.filter((n) => n > smallest).length;
+      const isLit = (id: number) => hint.largest.includes(id);
+      const numbersOut = out.filter((id) => id < waiting.numbers.length);
+      const equal = numbersOut.filter((id) => waiting.numbers[id] === smallest);
+      expect(
+        numbersOut.filter((id) => waiting.numbers[id] > smallest).every(isLit),
+      ).toBe(true);
+      expect(equal.filter(isLit)).toHaveLength(
+        Math.min(equal.length, divisions - above),
+      );
+      expect(hintText(hint, 1, undefined)).toContain(
+        `控えも含めて ${divisions} 個`,
+      );
+    }
+  });
+
+  it("says how many of the largest are lit, and where the rest are", () => {
+    const words = (largest: number[]) =>
+      hintText(
+        { kind: "deduce", count: 2, divisions: [], largest, queued: true },
+        2,
+        undefined,
+      );
+    expect(words([])).toContain("どれもまだ控えにあります");
+    expect(words([1])).toContain("盤面にある 1 個を光らせました");
+    expect(words([1, 2])).not.toContain("控え");
+  });
+
   it("points at nothing large where no ÷ is left", () => {
     const none = hidden(handMade(10, [7, 3], [1, 0, 0, 0]));
     const hint = findHint(none, newBoard())!;
@@ -178,7 +222,8 @@ it("has words for every stage of every kind", () => {
     { kind: "solver", formula, move, queued: true },
     { kind: "dead", undoCount: 3, wrongTarget: false },
     { kind: "dead", undoCount: 3, wrongTarget: true },
-    { kind: "deduce", divisions: [2], largest: [1] },
+    { kind: "deduce", count: 1, divisions: [2], largest: [1], queued: false },
+    { kind: "deduce", count: 3, divisions: [2], largest: [1], queued: true },
   ];
   for (const hint of hints) {
     for (let stage = 1; stage < lastStage(hint); stage += 1) {

@@ -27,7 +27,7 @@ import {
 import { solve, solveBoard } from "../src/core/solver";
 import { MemoryStorage, PLAY_ID } from "./helpers";
 
-const puzzle = generatePuzzle("save", "easy");
+const puzzle = generatePuzzle("save", "easy", "c1");
 /** Its target is hidden. */
 const hard = generatePuzzle("save", "hard");
 

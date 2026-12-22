@@ -123,15 +123,25 @@ it("keeps the boards of c1 frozen", () => {
   );
 });
 
-/** The same promise for c2, which makes 中級 only. */
-it("keeps the boards of c2 frozen", () => {
+/** The same promise for c2; 初級 came to it later, so each has its own. */
+function hashOfC2(difficulty: "easy" | "normal"): string {
   const hash = createHash("sha256");
   for (let i = 0; i < 100; i += 1) {
-    const puzzle = generatePuzzle(`frozen-${i}`, "normal", "c2");
+    const puzzle = generatePuzzle(`frozen-${i}`, difficulty, "c2");
     hash.update(canonicalPuzzleDefinition(puzzle));
   }
-  expect(hash.digest("hex")).toMatchInlineSnapshot(
+  return hash.digest("hex");
+}
+
+it("keeps the 中級 boards of c2 frozen", () => {
+  expect(hashOfC2("normal")).toMatchInlineSnapshot(
     `"0df82abe5de2784bcfc9e340fba338426d50712bf0ed204443b5b9af23320057"`,
+  );
+});
+
+it("keeps the 初級 boards of c2 frozen", () => {
+  expect(hashOfC2("easy")).toMatchInlineSnapshot(
+    `"8bad799f6bb85983ec34d28a23ef03c2d3ca4685579cdc2a4fcf9bf631859c0f"`,
   );
 });
 
@@ -141,7 +151,7 @@ it("knows its versions, and what each makes", () => {
     expect(isSupportedGenerator(version, difficulty)).toBe(true);
     expect(isSupportedGenerator("c1", difficulty)).toBe(true);
   }
-  expect(isSupportedGenerator("c2", "easy")).toBe(false);
+  expect(isSupportedGenerator("c2", "hard")).toBe(false);
   expect(isSupportedGenerator("c9", "easy")).toBe(false);
   expect(isSupportedGenerator("toString", "easy")).toBe(false);
   expect(() => generatePuzzle("x", "easy", "c9")).toThrow();

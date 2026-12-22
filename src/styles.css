@@ -234,6 +234,7 @@ button.plain,
 }
 
 .target small {
+  white-space: nowrap;
   font-size: 11px;
   color: var(--color-ink-soft);
 }
@@ -358,10 +359,6 @@ button.plain,
   position: absolute;
   inset: -8px -4px;
   content: "";
-}
-
-.range-note {
-  color: var(--color-ink-soft);
 }
 
 .operators-left {
@@ -804,13 +801,15 @@ button.plain,
   z-index: 20;
   inset: 0;
   display: grid;
-  place-items: center;
   padding: 24px;
+  overflow-y: auto;
   background: rgb(var(--color-ink-rgb) / 70%);
 }
 
 .ready-card {
   display: grid;
+  /* Centred, and all within reach where it is taller than the screen. */
+  margin: auto;
   justify-items: center;
   gap: 12px;
   width: min(100%, 300px);
@@ -839,6 +838,13 @@ button.plain,
 
 .ready-actions button {
   border-radius: 999px;
+}
+
+/* A short phone: the notes of a hidden target and a queue need the room. */
+@media (max-height: 640px) {
+  .ready-card .mascot {
+    display: none;
+  }
 }
 
 /* A phone on its side: 上級's note has to fit above the buttons. */

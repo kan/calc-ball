@@ -61,9 +61,13 @@ export type Hint =
    */
   | {
       readonly kind: "deduce";
+      /** How many divisions there are, the waiting ones too. */
+      readonly count: number;
+      /** Those of them on the board. */
       readonly divisions: readonly BubbleId[];
-      /** As many of the largest numbers as there are divisions. */
+      /** As many of the largest numbers as `count`, those on the board. */
       readonly largest: readonly BubbleId[];
+      readonly queued: boolean;
     };
 
 /** Undefined on a cleared board. */
@@ -71,15 +75,29 @@ export function findHint(puzzle: Puzzle, board: PlayBoard): Hint | undefined {
   if (isCleared(puzzle, board)) return undefined;
   const ids = remaining(puzzle, board);
   const target = aimedTarget(puzzle, board);
+  const onBoard = open(puzzle, board);
+  const queued = onBoard.length < ids.length;
   if (target === undefined) {
     const divisions = ids.filter(
       (id) => !isNumberBubble(puzzle, id) && operatorOf(puzzle, id) === "÷",
     );
-    const numbers = ids.filter((id) => isNumberBubble(puzzle, id));
-    // Ids ascend with the numbers, so the largest are the last.
-    const largest =
-      divisions.length > 0 ? numbers.slice(-divisions.length) : [];
-    return { kind: "deduce", divisions, largest };
+    const isOut = (id: BubbleId) => onBoard.includes(id);
+    // Of equal numbers, those on the board first: they can be shown.
+    const largest = ids
+      .filter((id) => isNumberBubble(puzzle, id))
+      .sort(
+        (a, b) =>
+          puzzle.numbers[b] - puzzle.numbers[a] ||
+          Number(isOut(b)) - Number(isOut(a)),
+      )
+      .slice(0, divisions.length);
+    return {
+      kind: "deduce",
+      count: divisions.length,
+      divisions: divisions.filter(isOut),
+      largest: largest.filter(isOut),
+      queued,
+    };
   }
 
   const solution = solveBoard(puzzle, board.moves, target);
@@ -87,8 +105,6 @@ export function findHint(puzzle: Puzzle, board: PlayBoard): Hint | undefined {
 
   // The queue counts in what is decided, but only a set wholly on the board
   // can be shown (DESIGN.md 11.1).
-  const onBoard = open(puzzle, board);
-  const queued = onBoard.length < ids.length;
   for (const technique of findTechniques(poolOf(puzzle, ids), target)) {
     const { formula } = technique;
     const move = bubblesFor(puzzle, onBoard, formula);

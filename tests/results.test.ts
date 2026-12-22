@@ -19,8 +19,8 @@ import { MemoryStorage } from "./helpers";
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const played: PlayedPuzzle = {
-  seedCode: "CALC:c1:easy:abc",
-  generatorVersion: "c1",
+  seedCode: "CALC:c2:easy:abc",
+  generatorVersion: "c2",
   difficulty: "easy",
 };
 const moves: Move[] = [[2, 4, 1]];
@@ -55,7 +55,11 @@ describe("the history", () => {
     let history = cleared(emptyHistory(id(0)), 1, 60);
     history = cleared(history, 2, 40);
     history = startPlay(history, played, newAttempt(id(3), 3));
-    const hard = { ...played, difficulty: "hard" } as const;
+    const hard = {
+      ...played,
+      generatorVersion: "c1",
+      difficulty: "hard",
+    } as const;
     history = cleared(history, 4, 20, hard, true);
     history = cleared(history, 5, 90, hard);
 
@@ -80,7 +84,11 @@ describe("the history", () => {
   });
 
   it("compares times only among the boards made now", () => {
-    const short = { ...played, difficulty: "normal" } as const;
+    const short = {
+      ...played,
+      generatorVersion: "c1",
+      difficulty: "normal",
+    } as const;
     const long = { ...short, generatorVersion: "c2" };
     let history = cleared(emptyHistory(id(0)), 1, 60, short);
     expect(summarize(history, "normal")).toMatchObject({

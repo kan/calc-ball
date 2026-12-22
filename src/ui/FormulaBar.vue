@@ -86,9 +86,10 @@ const targetName = computed(() => {
         role="img"
         :aria-label="targetName"
       >
-        <small>{{
-          target !== undefined && provisional ? "仮の目標" : "目標"
-        }}</small>
+        <small v-if="target === undefined"
+          >目標 {{ MIN_TARGET }}〜{{ MAX_TARGET }}</small
+        >
+        <small v-else>{{ provisional ? "仮の目標" : "目標" }}</small>
         <strong>{{ target ?? "？" }}</strong>
       </p>
       <div
@@ -135,9 +136,6 @@ const targetName = computed(() => {
       >
         控え {{ queue.length }} 個
       </button>
-      <span v-if="target === undefined" class="range-note">
-        答えは {{ MIN_TARGET }}〜{{ MAX_TARGET }}
-      </span>
       <ul class="operators-left" aria-label="残っている演算子">
         <li
           v-for="{ operator, count } in operatorsLeft"
