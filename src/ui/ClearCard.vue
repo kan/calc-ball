@@ -17,8 +17,6 @@ defineProps<{
   hintsUsed: number;
   undoCount: number;
   busy: boolean;
-  /** In place of 難易度を変える, where something else is chosen. */
-  chooseLabel?: string;
 }>();
 
 const emit = defineEmits<{ next: []; choose: [] }>();
@@ -73,7 +71,7 @@ const confetti = prefersReducedMotion()
       </dl>
       <div class="clear-actions">
         <button type="button" @click="emit('choose')">
-          <UiIcon name="difficulty" />{{ chooseLabel ?? "難易度を変える" }}
+          <UiIcon name="difficulty" />難易度を変える
         </button>
         <button
           ref="nextButton"

@@ -40,8 +40,9 @@ API と D1 の節は段階 2（DESIGN.md 15.2）で使います。**問題 ID、
 
   | 版 | 作れる難易度 | 新しい問題に使う難易度 |
   | --- | --- | --- |
-  | `c1` | `easy`（6 組）、`normal`（12 組）、`hard`（12 組）。どれも補充なし | `hard` |
-  | `c2` | `easy`（12 組）、`normal`（18 組）。どちらも盤面に 24 個 | `easy`、`normal` |
+  | `c1` | `easy`（6 組）、`normal`（12 組）、`hard`（12 組）。どれも補充なし | なし |
+  | `c2` | `easy`（12 組）、`normal`（18 組）。どちらも盤面に 24 個 | `normal` |
+  | `c3` | `easy`（10 組）、`hard`（24 組）。どちらも盤面に 24 個 | `easy`、`hard` |
 
 - 版を足しても既存の版の生成処理は変えない
 - 問題 ID は `p1:<SHA-256 hex>`。UTF-8 の `JSON.stringify(["p1", generatorVersion, target, numbers, operators])` から作る。`refill` を持つ盤面では、配列の末尾に `capacity` と `order` をこの順に足す。シードと難易度は含めない

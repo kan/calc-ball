@@ -93,11 +93,6 @@ function isChecked(event: Event): boolean {
   return (event.target as HTMLInputElement).checked;
 }
 
-/** The board is saved as it is, and is there again on the way back. */
-function openTrial(): void {
-  window.location.href = `${window.location.pathname}?lab`;
-}
-
 /** The browser's install prompt, or the steps on iPhone and iPad. */
 function install(): void {
   if (installOffer.value === "steps") {
@@ -180,10 +175,6 @@ async function copySeed(): Promise<void> {
           </button>
           <button type="button" @click="page = 'about'">
             <UiIcon name="about" />このゲームについて
-          </button>
-          <!-- Until 上級 is decided (src/core/lab/hard-trial.ts). -->
-          <button type="button" @click="openTrial">
-            <UiIcon name="next" />試作: 上級の A と B
           </button>
         </nav>
         <!-- Shown only where the play screen is too short for it at its foot
@@ -311,8 +302,8 @@ async function copySeed(): Promise<void> {
             組み合わせを間違えると、途中で消せなくなります。元に戻す操作は、何度使っても減点されません。
           </li>
           <li>
-            初級と中級では、一部のバブルが控えで待っています。1
-            組消すごとに、次の 3 個が盤面に出ます。次の 3
+            一部のバブルは控えで待っています。1 組消すごとに、次の 3
+            個が盤面に出ます。次の 3
             個は盤面に薄く見え、その先は「控え」のボタンで見られます。
           </li>
           <li>

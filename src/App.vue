@@ -14,7 +14,6 @@ import {
   watch,
 } from "vue";
 import { type DifficultyChoice, pickDifficulty } from "./core/choice";
-import { TRIAL_KINDS, type TrialId } from "./core/lab/hard-trial";
 import { MAX_TARGET, MIN_TARGET, REFILL_SIZE, hidesTarget } from "./core/model";
 import { type SeedCode } from "./core/seed-code";
 import { rememberTutorial, shouldShowTutorial } from "./core/tutorial";
@@ -44,12 +43,9 @@ const TutorialDialog = defineAsyncComponent({
   },
 });
 
-/** `?lab`: 上級 A and B in turn, without the menu (src/core/lab). */
-const props = defineProps<{ isTrial?: boolean }>();
-
 const settings = useSettings();
 const choice = useChoice();
-const play = usePlay(settings, props.isTrial);
+const play = usePlay(settings);
 const { puzzle, board, formula, loading, cleared, playable } = play;
 
 /** The dialog open over the board, if any; one at a time. */
@@ -60,20 +56,8 @@ const tutorialFirstVisit = ref(false);
 const readyButton = ref<HTMLButtonElement>();
 const playArea = ref<HTMLElement>();
 
-const trial = ref<TrialId>("a");
-const otherTrial = computed<TrialId>(() => (trial.value === "a" ? "b" : "a"));
-const trialName = (id: TrialId) =>
-  `上級 ${id.toUpperCase()}（${TRIAL_KINDS[id].sets} 組）`;
-
-const boardTitle = computed(() => {
-  if (!puzzle.value) return "";
-  return props.isTrial
-    ? trialName(trial.value)
-    : DIFFICULTY_LABELS[puzzle.value.difficulty];
-});
-/** What the buttons for another kind of board say, in a trial. */
-const switchLabel = computed(() =>
-  props.isTrial ? `${trialName(otherTrial.value)}を遊ぶ` : undefined,
+const boardTitle = computed(() =>
+  puzzle.value ? DIFFICULTY_LABELS[puzzle.value.difficulty] : "",
 );
 
 /** While the target is still to be worked out, the bubbles keep still. */
@@ -224,7 +208,6 @@ function requestStart(start: () => Promise<void>): void {
 }
 
 function startChosen(): Promise<void> {
-  if (props.isTrial) return play.startTrial(trial.value);
   return play.startNew(pickDifficulty(choice.value, { next: Math.random }));
 }
 
@@ -233,30 +216,6 @@ function requestNew(next: DifficultyChoice): void {
   requestStart(() => {
     choice.value = next;
     return startChosen();
-  });
-}
-
-/** The buttons for another kind of board. */
-function chooseKind(): void {
-  if (!props.isTrial) {
-    openMenu("new");
-    return;
-  }
-  requestStart(() => {
-    trial.value = otherTrial.value;
-    return startChosen();
-  });
-}
-
-function leaveTrial(): void {
-  confirmLeaving({
-    title: "本編に戻りますか？",
-    text: "試作の盤面は保存されません。",
-    action: "本編に戻る",
-    run: () => {
-      resumeOnClose = false;
-      window.location.href = window.location.pathname;
-    },
   });
 }
 
@@ -299,7 +258,7 @@ onMounted(() => {
   if (!play.restore()) void startChosen();
   // Before READY, which waits while a panel is open.
   const storage = browserStorage();
-  if (!props.isTrial && (!storage || shouldShowTutorial(storage))) {
+  if (!storage || shouldShowTutorial(storage)) {
     tutorialFirstVisit.value = true;
     panel.value = "tutorial";
   }
@@ -322,9 +281,9 @@ onBeforeUnmount(() => {
         v-if="boardTitle"
         type="button"
         class="chip-button"
-        :aria-label="`${boardTitle}。${switchLabel ?? '難易度を選ぶ'}`"
-        :aria-haspopup="isTrial ? undefined : 'dialog'"
-        @click="chooseKind"
+        :aria-label="`${boardTitle}。難易度を選ぶ`"
+        aria-haspopup="dialog"
+        @click="openMenu('new')"
       >
         <UiIcon name="difficulty" />{{ boardTitle }}
       </button>
@@ -346,17 +305,6 @@ onBeforeUnmount(() => {
           <UiIcon name="pause" />
         </button>
         <button
-          v-if="isTrial"
-          type="button"
-          class="icon-button plain"
-          aria-label="試作をやめて本編に戻る"
-          title="本編に戻る"
-          @click="leaveTrial"
-        >
-          <UiIcon name="close" />
-        </button>
-        <button
-          v-else
           type="button"
           class="icon-button plain"
           aria-label="メニューを開く"
@@ -425,9 +373,8 @@ onBeforeUnmount(() => {
             :hints-used="play.attempt.value.hintsUsed"
             :undo-count="play.attempt.value.undoCount"
             :busy="loading"
-            :choose-label="switchLabel"
             @next="startChosen"
-            @choose="chooseKind"
+            @choose="openMenu('new')"
           />
         </div>
         <HintPanel
@@ -510,13 +457,7 @@ onBeforeUnmount(() => {
           >
             OK
           </button>
-          <template v-if="isTrial">
-            <button type="button" :disabled="loading" @click="chooseKind">
-              {{ switchLabel }}
-            </button>
-            <button type="button" @click="leaveTrial">本編に戻る</button>
-          </template>
-          <button v-else type="button" @click="openMenu()">
+          <button type="button" @click="openMenu()">
             <UiIcon name="menu" />メニュー
           </button>
         </div>

@@ -145,6 +145,19 @@ it("keeps the 初級 boards of c2 frozen", () => {
   );
 });
 
+it("keeps the boards of c3 frozen", () => {
+  const hash = createHash("sha256");
+  for (const difficulty of ["easy", "hard"] as const) {
+    for (let i = 0; i < 100; i += 1) {
+      const puzzle = generatePuzzle(`frozen-${i}`, difficulty, "c3");
+      hash.update(canonicalPuzzleDefinition(puzzle));
+    }
+  }
+  expect(hash.digest("hex")).toMatchInlineSnapshot(
+    `"4fe0a5c68629a49be47ee69127d0aacd08681cd0bbcd75cf28b5029a17fd5d0f"`,
+  );
+});
+
 it("knows its versions, and what each makes", () => {
   for (const difficulty of DIFFICULTIES) {
     const version = currentGeneratorVersion(difficulty);
@@ -152,6 +165,7 @@ it("knows its versions, and what each makes", () => {
     expect(isSupportedGenerator("c1", difficulty)).toBe(true);
   }
   expect(isSupportedGenerator("c2", "hard")).toBe(false);
+  expect(isSupportedGenerator("c3", "normal")).toBe(false);
   expect(isSupportedGenerator("c9", "easy")).toBe(false);
   expect(isSupportedGenerator("toString", "easy")).toBe(false);
   expect(() => generatePuzzle("x", "easy", "c9")).toThrow();

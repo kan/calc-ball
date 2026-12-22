@@ -18,13 +18,8 @@ import {
   takeOff,
   undo,
 } from "../src/core/play";
-import {
-  bubblesFor,
-  formulasFor,
-  fullPool,
-  remainingBubbles,
-} from "../src/core/rules";
-import { solve, solveBoard } from "../src/core/solver";
+import { openMoves } from "../src/core/rules";
+import { solveBoard } from "../src/core/solver";
 import { MemoryStorage, PLAY_ID } from "./helpers";
 
 const puzzle = generatePuzzle("save", "easy", "c1");
@@ -33,12 +28,9 @@ const hard = generatePuzzle("save", "hard");
 
 /** The first sets of a clear. */
 function take(count: number, of = puzzle) {
-  return solve(fullPool(of), of.target)!
+  return solveBoard(of, [], of.target)!
     .slice(0, count)
-    .reduce((board, formula) => {
-      const ids = remainingBubbles(of, board.moves);
-      return takeOff(board, bubblesFor(of, ids, formula)!);
-    }, newBoard());
+    .reduce(takeOff, newBoard());
 }
 
 function game(board: PlayBoard, finished = false, of = puzzle): CurrentGame {
@@ -71,12 +63,10 @@ describe("the saved game (DATA_CONTRACT.md)", () => {
   });
 
   it("keeps a wrong provisional target", () => {
-    const pool = fullPool(hard);
     const wrong = Array.from({ length: 60 }, (_, i) => i + 1)
       .filter((target) => target !== hard.target)
-      .flatMap((target) => formulasFor(pool, target))[0];
-    const ids = remainingBubbles(hard, []);
-    const board = takeOff(newBoard(), bubblesFor(hard, ids, wrong)!);
+      .flatMap((target) => openMoves(hard, [], target))[0];
+    const board = takeOff(newBoard(), wrong);
     const saved = game(board, false, hard);
     expect(serializeGame(saved, 0).provisionalTarget).not.toBe(hard.target);
     expect(roundTrip(saved)).toEqual(saved);

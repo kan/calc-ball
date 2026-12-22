@@ -20,7 +20,6 @@ import {
   hintFocus,
   lastStage,
 } from "../core/hint";
-import { type TrialId, generateTrial } from "../core/lab/hard-trial";
 import { type Difficulty, type Move, type Puzzle } from "../core/model";
 import * as Play from "../core/play";
 import {
@@ -74,9 +73,8 @@ export interface OpenHint {
   readonly stage: HintStage;
 }
 
-/** A trial (`?lab`) saves and records nothing. */
-export function usePlay(settings: Ref<Settings>, isTrial = false) {
-  const storage = isTrial ? undefined : browserStorage();
+export function usePlay(settings: Ref<Settings>) {
+  const storage = browserStorage();
   const generator = new PuzzleGenerator();
   const puzzle = shallowRef<Puzzle>();
   const board = shallowRef<Play.PlayBoard>(Play.newBoard());
@@ -269,14 +267,18 @@ export function usePlay(settings: Ref<Settings>, isTrial = false) {
   }
 
   /** Replaces the board; the old one stays when the new one cannot be made. */
-  async function replace(make: () => Promise<Puzzle>): Promise<void> {
+  async function begin(code: SeedCode): Promise<void> {
     latestRequest += 1;
     const request = latestRequest;
     pause();
     loading.value = true;
     failure.value = "";
     try {
-      const next = await make();
+      const next = await generator.generate(
+        code.seed,
+        code.difficulty,
+        code.version,
+      );
       if (request !== latestRequest) return;
       show({
         puzzle: next,
@@ -290,18 +292,6 @@ export function usePlay(settings: Ref<Settings>, isTrial = false) {
     } finally {
       if (request === latestRequest) loading.value = false;
     }
-  }
-
-  function begin({ seed, difficulty, version }: SeedCode): Promise<void> {
-    return replace(() => generator.generate(seed, difficulty, version));
-  }
-
-  function startTrial(id: TrialId): Promise<void> {
-    return replace(async () => {
-      // Made on this thread: let the screen show that it is working first.
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      return generateTrial(id, randomSeed());
-    });
   }
 
   function startNew(difficulty: Difficulty): Promise<void> {
@@ -443,7 +433,6 @@ export function usePlay(settings: Ref<Settings>, isTrial = false) {
     restore,
     begin,
     startNew,
-    startTrial,
     undo,
     redo,
     restart,

@@ -8,13 +8,13 @@ import {
   hintFocus,
   lastStage,
 } from "../src/core/hint";
-import { generateTrial } from "../src/core/lab/hard-trial";
 import {
   isCleared,
   isDead,
   newBoard,
   open,
   restart,
+  reveal,
   takeOff,
   undo,
 } from "../src/core/play";
@@ -62,12 +62,17 @@ describe("hints on a board that can be cleared", () => {
     expect(next).toMatchObject({ move: [2, 5, 0] });
   });
 
-  it.each(["c1", "c2"])(
-    "clears every %s board followed to the end",
-    (version) => {
+  it.each([
+    ["c1", "normal"],
+    ["c2", "normal"],
+    ["c3", "easy"],
+    ["c3", "hard"],
+  ] as const)(
+    "clears every %s %s board followed to the end",
+    (version, difficulty) => {
       for (let i = 0; i < 60; i += 1) {
-        const made = generatePuzzle(`hint-${i}`, "normal", version);
-        let board = newBoard();
+        const made = generatePuzzle(`hint-${i}`, difficulty, version);
+        let board = difficulty === "hard" ? reveal(newBoard()) : newBoard();
         while (!isCleared(made, board)) {
           const hint = findHint(made, board)!;
           if (hint.kind !== "technique" && hint.kind !== "solver") {
@@ -148,7 +153,7 @@ describe("hints before the first set with the target hidden", () => {
 
   it("counts the waiting ones, and points only at those on the board", () => {
     for (let i = 0; i < 20; i += 1) {
-      const waiting = generateTrial("a", `deduce-${i}`);
+      const waiting = generatePuzzle(`deduce-${i}`, "hard", "c3");
       const hint = findHint(waiting, newBoard())!;
       if (hint.kind !== "deduce") throw new Error(hint.kind);
       const divisions = waiting.operators[3];

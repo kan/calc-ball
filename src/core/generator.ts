@@ -1,5 +1,6 @@
 import { C1, C1_SET_COUNTS, generateC1 } from "./generator-c1";
 import { C2, C2_KINDS, generateRefilling } from "./generator-c2";
+import { C3, C3_KINDS, generateC3 } from "./generator-c3";
 import { type Difficulty, type Puzzle } from "./model";
 
 /**
@@ -7,9 +8,9 @@ import { type Difficulty, type Puzzle } from "./model";
  * does not change stays with the old one, and so do its puzzle IDs.
  */
 const CURRENT_VERSIONS: Readonly<Record<Difficulty, string>> = {
-  easy: C2,
+  easy: C3,
   normal: C2,
-  hard: C1,
+  hard: C3,
 };
 
 export function currentGeneratorVersion(difficulty: Difficulty): string {
@@ -39,6 +40,11 @@ const c2 = (difficulty: keyof typeof C2_KINDS): VersionedGenerator => ({
     generateRefilling(C2, difficulty, C2_KINDS[difficulty], seed),
 });
 
+const c3 = (difficulty: keyof typeof C3_KINDS): VersionedGenerator => ({
+  shape: C3_KINDS[difficulty],
+  generate: (seed) => generateC3(seed, difficulty),
+});
+
 /**
  * Every released version stays here, frozen (DESIGN.md chapter 14), with the
  * difficulties it makes.
@@ -49,6 +55,7 @@ const GENERATORS = new Map<
 >([
   [C1, { easy: c1("easy"), normal: c1("normal"), hard: c1("hard") }],
   [C2, { easy: c2("easy"), normal: c2("normal") }],
+  [C3, { easy: c3("easy"), hard: c3("hard") }],
 ]);
 
 /** Whether the version makes boards of the difficulty. */
