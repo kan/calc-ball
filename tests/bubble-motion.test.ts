@@ -102,39 +102,122 @@ describe("the bubbles' places", () => {
   });
 });
 
-describe("piles (the prototype of src/core/lab/)", () => {
-  it("puts the next bubble of a pile where the one above it was", () => {
-    const random = createWideSeededRandom("piles");
-    const motion = new BubbleMotion({ numbers: 4, operators: 2 }, () =>
+describe("the bubbles waiting behind (the prototype of src/core/lab/)", () => {
+  const bubble = (id: number) => ({ id, operator: id % 3 === 2 });
+  const range = (from: number, to: number) =>
+    Array.from({ length: to - from }, (_, i) => bubble(from + i));
+
+  /** 24 bubbles out and the next three behind. */
+  function waitingBoard(seed: string, still = false): BubbleMotion {
+    const random = createWideSeededRandom(seed);
+    const motion = new BubbleMotion({ numbers: 16, operators: 8 }, () =>
       random.next(),
     );
     motion.resize(336, 420);
-    motion.show([
-      { id: 0, operator: false, pad: 0.75, group: 0 },
-      { id: 4, operator: true, group: 1 },
-    ]);
-    const { x, y } = motion.bodies.get(0)!;
-    motion.show([
-      { id: 1, operator: false, group: 0 },
-      { id: 4, operator: true, group: 1 },
-    ]);
-    expect(motion.bodies.has(0)).toBe(false);
-    expect(motion.bodies.get(1)).toMatchObject({ x, y, pad: 0 });
+    motion.show(range(0, 24), range(24, 27), still);
+    return motion;
+  }
+
+  it("stay where they are while the others drift over them", () => {
+    const motion = waitingBoard("drift");
+    const before = [...motion.waiting.values()].map((body) => ({ ...body }));
+    for (let i = 0; i < 300; i += 1) motion.step(16, DRIFTING);
+    expect([...motion.waiting.values()]).toEqual(before);
+    expect([...motion.waiting.keys()].some((id) => motion.bodies.has(id))).toBe(
+      false,
+    );
   });
 
-  it("keeps the room of a pile free of the others", () => {
-    const random = createWideSeededRandom("room");
-    const motion = new BubbleMotion({ numbers: 4, operators: 2 }, () =>
-      random.next(),
-    );
-    motion.resize(200, 200);
-    motion.show([
-      { id: 0, operator: false, pad: 1.5, group: 0 },
-      { id: 1, operator: false, group: 1 },
-    ]);
-    const [a, b] = [motion.bodies.get(0)!, motion.bodies.get(1)!];
-    const distance = Math.hypot(a.x - b.x, a.y - b.y);
-    expect(distance).toBeGreaterThanOrEqual(a.radius * 2.5 + b.radius - 0.01);
+  it("come to the front where they were, pushing the others off slowly", () => {
+    for (let i = 0; i < 10; i += 1) {
+      const motion = waitingBoard(`front-${i}`);
+      for (let k = 0; k < 300; k += 1) motion.step(16, DRIFTING);
+      const { x, y } = motion.waiting.get(24)!;
+      motion.show(range(3, 27), range(27, 30));
+      expect(motion.bodies.get(24)).toMatchObject({ x, y, grown: 0 });
+      expect([...motion.waiting.keys()]).toEqual([27, 28, 29]);
+      for (let k = 0; k < 60; k += 1) {
+        const last = new Map(
+          [...motion.bodies].map(([id, body]) => [id, { ...body }]),
+        );
+        motion.step(16, DRIFTING);
+        for (const [id, body] of motion.bodies) {
+          const from = last.get(id)!;
+          // Far below a radius (about 25): nothing hops.
+          expect(Math.hypot(body.x - from.x, body.y - from.y)).toBeLessThan(8);
+        }
+      }
+      expect(motion.bodies.get(24)!.grown).toBe(1);
+      expect(deepestOverlap(motion)).toBeLessThan(0.5);
+    }
+  });
+
+  it("go back to waiting where they were", () => {
+    const motion = waitingBoard("back");
+    motion.show(range(3, 27), range(27, 30));
+    for (let i = 0; i < 100; i += 1) motion.step(16, DRIFTING);
+    const { x, y } = motion.bodies.get(25)!;
+    motion.show(range(0, 24), range(24, 27));
+    expect(motion.waiting.get(25)).toMatchObject({ x, y });
+    expect([...motion.waiting.keys()].sort()).toEqual([24, 25, 26]);
+    expect(motion.bodies.size).toBe(24);
+  });
+
+  it("come clear of the operators that wait for a pick", () => {
+    for (let i = 0; i < 20; i += 1) {
+      const motion = waitingBoard(`pick-${i}`);
+      for (let k = 0; k < 300; k += 1) motion.step(16, DRIFTING);
+      motion.show(range(3, 27), range(27, 30));
+      const picking = {
+        ...DRIFTING,
+        selected: new Set([3]),
+        numberSelected: true,
+      };
+      for (let k = 0; k < 60; k += 1) motion.step(16, picking);
+      expect(deepestOverlap(motion)).toBeLessThan(0.5);
+    }
+  });
+
+  function expectUncovered(motion: BubbleMotion): void {
+    for (const under of motion.waiting.values()) {
+      for (const over of motion.bodies.values()) {
+        const distance = Math.hypot(under.x - over.x, under.y - over.y);
+        expect(distance).toBeGreaterThan((under.radius + over.radius) * 0.9);
+      }
+    }
+  }
+
+  it("stay uncovered as a board that stands still changes its size", () => {
+    for (let i = 0; i < 20; i += 1) {
+      const motion = waitingBoard(`shrink-${i}`, true);
+      motion.resize(336, 330, true);
+      expectUncovered(motion);
+    }
+  });
+
+  it("are uncovered once the drift stops", () => {
+    for (let i = 0; i < 20; i += 1) {
+      const motion = waitingBoard(`stop-${i}`);
+      for (let k = 0; k < 300; k += 1) motion.step(16, DRIFTING);
+      motion.show(range(0, 24), range(24, 27), true);
+      expectUncovered(motion);
+    }
+  });
+
+  it("are not covered on a board that stands still", () => {
+    for (let i = 0; i < 20; i += 1) {
+      const motion = waitingBoard(`still-${i}`, true);
+      for (let set = 0; set < 4; set += 1) {
+        if (set > 0) {
+          motion.show(
+            range(set * 3, 24 + set * 3),
+            range(24 + set * 3, 27 + set * 3),
+            true,
+          );
+        }
+        expectUncovered(motion);
+      }
+    }
   });
 });
 
@@ -208,6 +291,7 @@ describe("which bubble a touch means (DESIGN.md chapter 7)", () => {
     ux: 1,
     uy: 0,
     pace: 1,
+    grown: 1,
   });
 
   it("takes the nearest centre", () => {

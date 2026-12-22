@@ -26,11 +26,11 @@ import {
 import { type Selection, isSelected } from "../core/selection";
 import { type MotionLevel } from "../core/settings";
 import {
+  type Body,
   BubbleMotion,
-  OPERATOR_SCALE,
-  PILE_STEP,
   type Point,
   bubbleAt,
+  drawnRadius,
 } from "./bubble-motion";
 import { bubbleName, bubbleText } from "./labels";
 import { ballStyle, numberColors } from "./number-colors";
@@ -54,14 +54,10 @@ const props = defineProps<{
    */
   counts?: { readonly numbers: number; readonly operators: number };
   /**
-   * Piles (src/core/lab/long-puzzle.ts): the bubbles under each one shown,
-   * the nearest first, and the pile of each bubble. They show below it and
-   * cannot be chosen.
+   * The bubbles that come out next (the same prototype), shown pale behind
+   * the others. They cannot be chosen; the page names them for a reader.
    */
-  piles?: {
-    readonly under: ReadonlyMap<BubbleId, readonly BubbleId[]>;
-    readonly pileOf: (id: BubbleId) => number | undefined;
-  };
+  waiting?: readonly BubbleId[];
 }>();
 
 const emit = defineEmits<{ choose: [id: BubbleId] }>();
@@ -70,7 +66,9 @@ const POP_MS = 420;
 
 const field = ref<HTMLElement>();
 const elements = new Map<BubbleId, HTMLElement>();
-const underElements = new Map<BubbleId, HTMLElement>();
+const waitingElements = new Map<BubbleId, HTMLElement>();
+/** The bubbles that were waiting before they came to the front. */
+const arrived = shallowRef<ReadonlySet<BubbleId>>(new Set());
 const motion = new BubbleMotion(
   props.counts ?? {
     numbers: props.bubbles.numbers.length,
@@ -94,39 +92,24 @@ let lastFrame: number | undefined;
 let keyboardHeld = false;
 const observer = new ResizeObserver(measure);
 
-function underOf(id: BubbleId): readonly BubbleId[] {
-  return props.piles?.under.get(id) ?? [];
-}
-
-function nameOf(id: BubbleId): string {
-  const name = bubbleName(props.bubbles, id);
-  const under = underOf(id);
-  if (under.length === 0) return name;
-  const names = under.map((other) => bubbleName(props.bubbles, other));
-  return `${name}。下に ${names.join("、")}`;
-}
-
 const shown = computed(() =>
   props.remaining.map((id) => ({
     id,
     text: bubbleText(props.bubbles, id),
-    name: nameOf(id),
+    name: bubbleName(props.bubbles, id),
     color: colorOf(id),
     selected: isSelected(props.selection, id),
     focused: props.focus.has(id),
+    arrived: arrived.value.has(id),
   })),
 );
 
-/** The bubbles under the piles, the deepest first, so the tops come over. */
-const covered = computed(() =>
-  props.remaining
-    .flatMap((id) => underOf(id))
-    .reverse()
-    .map((id) => ({
-      id,
-      text: bubbleText(props.bubbles, id),
-      color: colorOf(id),
-    })),
+const behind = computed(() =>
+  (props.waiting ?? []).map((id) => ({
+    id,
+    text: bubbleText(props.bubbles, id),
+    color: colorOf(id),
+  })),
 );
 
 const colors = computed(() => numberColors(props.bubbles.numbers));
@@ -142,53 +125,46 @@ function setElement(id: BubbleId, element: unknown): void {
   else elements.delete(id);
 }
 
-function setUnderElement(id: BubbleId, element: unknown): void {
-  if (element instanceof HTMLElement) underElements.set(id, element);
-  else underElements.delete(id);
+function setWaitingElement(id: BubbleId, element: unknown): void {
+  if (element instanceof HTMLElement) waitingElements.set(id, element);
+  else waitingElements.delete(id);
 }
 
-/** The size of a bubble of the kind, beside a body of the other kind. */
-function radiusLike(body: { radius: number; operator: boolean }, id: BubbleId) {
-  const operator = !isNumberBubble(props.bubbles, id);
-  if (operator === body.operator) return body.radius;
-  return operator ? body.radius * OPERATOR_SCALE : body.radius / OPERATOR_SCALE;
+function drawAt(element: HTMLElement | undefined, body: Body, radius: number) {
+  if (!element) return;
+  const x = body.x - radius;
+  const y = body.y - radius;
+  element.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  element.style.setProperty("--size", `${radius * 2}px`);
 }
 
 /** Writes the positions to the elements. */
 function draw(): void {
   for (const body of motion.bodies.values()) {
-    const element = elements.get(body.id);
-    if (!element) continue;
-    const x = body.x - body.radius;
-    const y = body.y - body.radius;
-    element.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-    element.style.setProperty("--size", `${body.radius * 2}px`);
-    underOf(body.id).forEach((id, depth) => {
-      const under = underElements.get(id);
-      if (!under) return;
-      const radius = radiusLike(body, id);
-      const cy = body.y + body.radius * PILE_STEP * (depth + 1);
-      under.style.transform = `translate3d(${body.x - radius}px, ${cy - radius}px, 0)`;
-      under.style.setProperty("--size", `${radius * 2}px`);
-    });
+    drawAt(elements.get(body.id), body, drawnRadius(body));
   }
 }
 
-function arrange(): void {
-  motion.show(
-    props.remaining.map((id) => {
-      const operator = !isNumberBubble(props.bubbles, id);
-      const depth = underOf(id).length;
-      return {
-        id,
-        operator,
-        // Room for the pile below, and for a number under an operator.
-        pad: depth === 0 ? 0 : depth * PILE_STEP + (operator ? 0.22 : 0),
-        group: props.piles?.pileOf(id),
-      };
-    }),
-  );
+/** The waiting ones do not drift, so this is not needed for every frame. */
+function drawWaiting(): void {
+  for (const body of motion.waiting.values()) {
+    drawAt(waitingElements.get(body.id), body, drawnRadius(body, true));
+  }
+}
+
+/** Whether the bubbles do not drift; `held` by the keyboard, or by setting. */
+function isStill(held = keyboardHeld): boolean {
+  return held || props.motion === 0;
+}
+
+function arrange(still = isStill()): void {
+  const shownOf = (id: BubbleId) => ({
+    id,
+    operator: !isNumberBubble(props.bubbles, id),
+  });
+  motion.show(props.remaining.map(shownOf), props.waiting?.map(shownOf), still);
   draw();
+  drawWaiting();
 }
 
 function measure(): void {
@@ -196,11 +172,14 @@ function measure(): void {
   if (!element || element.clientWidth === 0 || element.clientHeight === 0) {
     return;
   }
-  motion.resize(element.clientWidth, element.clientHeight);
+  motion.resize(element.clientWidth, element.clientHeight, isStill());
   if (!placed.value) {
     placed.value = true;
     arrange();
-  } else draw();
+  } else {
+    draw();
+    drawWaiting();
+  }
 }
 
 // --- frames -------------------------------------------------------------------
@@ -250,9 +229,14 @@ watch(
     const focusedWent = gone.some(
       (id) => elements.get(id) === document.activeElement,
     );
-    if (gone.length > 0 && placed.value && !prefersReducedMotion()) burst(gone);
+    // One that goes back to waiting (undo) did not burst.
+    const burstable = gone.filter((id) => !props.waiting?.includes(id));
+    if (burstable.length > 0 && placed.value && !prefersReducedMotion()) {
+      burst(burstable);
+    }
+    arrived.value = new Set(now.filter((id) => motion.waiting.has(id)));
     await nextTick();
-    if (placed.value) arrange();
+    if (placed.value) arrange(isStill(keyboardHeld || focusedWent));
     if (focusedWent && now.length > 0) {
       const next = now.find((id) => id > gone[0]) ?? now[now.length - 1];
       elements.get(next)?.focus();
@@ -343,6 +327,8 @@ function onClick(id: BubbleId): void {
 
 function onFocusIn(event: FocusEvent): void {
   keyboardHeld = (event.target as HTMLElement).matches(":focus-visible");
+  // The drift stops here, so nothing may be left covering a waiting bubble.
+  if (keyboardHeld && placed.value && props.waiting) arrange();
 }
 
 onMounted(() => {
@@ -376,6 +362,16 @@ onBeforeUnmount(() => {
     @focusin="onFocusIn"
     @focusout="keyboardHeld = false"
   >
+    <span
+      v-for="item in behind"
+      v-show="placed"
+      :key="`waiting-${item.id}`"
+      :ref="(element) => setWaitingElement(item.id, element)"
+      :class="['bubble', 'waiting', { operator: !item.color }]"
+      aria-hidden="true"
+    >
+      <span class="face" :style="item.color">{{ item.text }}</span>
+    </span>
     <button
       v-for="bubble in shown"
       v-show="placed"
@@ -389,6 +385,7 @@ onBeforeUnmount(() => {
           selected: bubble.selected,
           focused: bubble.focused,
           pressed: pressed === bubble.id,
+          arrived: bubble.arrived,
         },
       ]"
       :aria-label="bubble.name"
@@ -397,16 +394,6 @@ onBeforeUnmount(() => {
     >
       <span class="face" :style="bubble.color">{{ bubble.text }}</span>
     </button>
-    <span
-      v-for="item in covered"
-      v-show="placed"
-      :key="`under-${item.id}`"
-      :ref="(element) => setUnderElement(item.id, element)"
-      :class="['bubble', 'under', { operator: !item.color }]"
-      aria-hidden="true"
-    >
-      <span class="face" :style="item.color">{{ item.text }}</span>
-    </span>
     <span
       v-for="item in bursts"
       :key="`burst-${item.key}`"

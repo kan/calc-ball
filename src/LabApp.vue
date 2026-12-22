@@ -1,24 +1,18 @@
 <script setup lang="ts">
 /**
- * 試作: 長い問題 (issue #8), opened as `?lab`. Two ways to give a board more
- * sets, to try on a phone: 重なり (piles) and 補充 (a queue). Not the game:
- * no records, no saving, no READY; the target is always shown.
+ * 試作: 長い問題 (issue #8), opened as `?lab`. More sets on a board, to try
+ * on a phone: a queue refills it, and the next three show pale behind the
+ * bubbles. Not the game: no records, no saving, no READY; the target is
+ * always shown.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { isNumberBubble } from "./core/model";
-import {
-  type LongOptions,
-  MAX_OPEN,
-  fitsOptions,
-  pileCount,
-} from "./core/lab/long-generator";
+import { type LongOptions, fitsOptions } from "./core/lab/long-generator";
 import BubbleBoard from "./ui/BubbleBoard.vue";
 import FormulaBar from "./ui/FormulaBar.vue";
 import StuckNotice from "./ui/StuckNotice.vue";
 import UiIcon from "./ui/UiIcon.vue";
 import { formatSeconds } from "./ui/format";
 import { bubbleName, bubbleText } from "./ui/labels";
-import { ballStyle, numberColors } from "./ui/number-colors";
 import { useLongPlay } from "./ui/use-long-play";
 import { useSettings } from "./ui/use-settings";
 
@@ -27,40 +21,24 @@ const play = useLongPlay(settings);
 const { puzzle, formula, cleared } = play;
 
 const SET_CHOICES = [12, 18, 24, 36] as const;
-const LAYER_CHOICES = [2, 3] as const;
 const CAPACITY_CHOICES = [18, 24, 36] as const;
-/** How many of the queue are shown; 0 shows all. */
-const PREVIEW_CHOICES = [3, 6, 0] as const;
 
-const draft = ref<LongOptions>({
-  kind: "stack",
-  sets: 24,
-  layers: 3,
-  capacity: 24,
-});
-const preview = ref<number>(6);
+const draft = ref<LongOptions>({ sets: 24, capacity: 24 });
 const seedInput = ref("");
 const optionsOpen = ref(true);
 
 const draftFits = computed(() => fitsOptions(draft.value));
 const draftNote = computed(() => {
-  const { kind, sets, layers, capacity } = draft.value;
+  const { sets, capacity } = draft.value;
   if (!draftFits.value) {
-    return kind === "stack"
-      ? `${sets} 組・${sets * 3} 個は ${layers} 層の山 ${MAX_OPEN} 個に収まりません`
-      : `盤面のバブルは全体（${sets * 3} 個）より少なくしてください`;
+    return `盤面のバブルは全体（${sets * 3} 個）より少なくしてください`;
   }
-  if (kind === "stack") {
-    return `山 ${pileCount(sets, layers)} 個（最大 ${layers} 層）に ${sets * 3} 個を積みます。選べるのは山の上だけです`;
-  }
-  return `盤面に ${capacity} 個、控えに ${sets * 3 - capacity} 個。1 組消すと控えから 3 個出ます`;
+  return `盤面に ${capacity} 個、控えに ${sets * 3 - capacity} 個。1 組消すと、背景に薄く見えている 3 個が手前に出ます`;
 });
 
 const title = computed(() => {
   const options = play.game.value?.options;
-  if (!options) return "試作";
-  const kind = options.kind === "stack" ? "重なり" : "補充";
-  return `試作: ${kind} ${options.sets}組`;
+  return options ? `試作: ${options.sets}組` : "試作";
 });
 
 function start(): void {
@@ -88,31 +66,9 @@ const active = computed(
   () => !optionsOpen.value && !!puzzle.value && play.running.value,
 );
 
-// --- the queue (補充) --------------------------------------------------------
-
-const colors = computed(() => numberColors(puzzle.value?.numbers ?? []));
-
-const queueShown = computed(() => {
-  const ahead =
-    preview.value === 0
-      ? play.queue.value
-      : play.queue.value.slice(0, preview.value);
-  return ahead.map((id) => {
-    const p = puzzle.value!;
-    const color = isNumberBubble(p, id)
-      ? colors.value.get(p.numbers[id])
-      : undefined;
-    return {
-      id,
-      text: bubbleText(p, id),
-      name: bubbleName(p, id),
-      style: color && ballStyle(color),
-    };
-  });
-});
-
-const queueLabel = computed(() =>
-  queueShown.value.map((item) => item.name).join("、"),
+/** The next three are only seen on the board, so a reader gets them here. */
+const comingNames = computed(() =>
+  play.coming.value.map((id) => bubbleName(puzzle.value!, id)).join("、"),
 );
 
 // --- the clear card ----------------------------------------------------------
@@ -201,24 +157,12 @@ onBeforeUnmount(() => {
           :disabled="!active"
           @choose="formula.choose"
         />
-        <section
-          v-if="play.game.value?.long.layout.kind === 'refill'"
-          class="lab-queue"
-          :aria-label="`控え。残り ${play.queue.value.length} 個。次は ${queueLabel}`"
-        >
-          <span class="lab-queue-count"
-            >控え {{ play.queue.value.length }}</span
+        <p class="lab-queue">
+          控え {{ play.queue.value.length }} 個
+          <span v-if="comingNames" class="visually-hidden"
+            >次は {{ comingNames }}</span
           >
-          <ol class="lab-queue-list">
-            <li
-              v-for="item in queueShown"
-              :key="item.id"
-              :class="['lab-chip', { operator: !item.style }]"
-            >
-              <span class="face" :style="item.style">{{ item.text }}</span>
-            </li>
-          </ol>
-        </section>
+        </p>
         <StuckNotice
           v-if="play.stuck.value && active && !play.hint.value"
           :target="puzzle.target"
@@ -263,7 +207,7 @@ onBeforeUnmount(() => {
             :motion="settings.motion"
             :active="active"
             :counts="play.counts.value"
-            :piles="play.piles.value"
+            :waiting="play.coming.value"
             label="バブルの盤面"
             @choose="formula.choose"
           />
@@ -333,18 +277,6 @@ onBeforeUnmount(() => {
         </p>
 
         <fieldset>
-          <legend>方式</legend>
-          <label class="radio">
-            <input v-model="draft.kind" type="radio" value="stack" />
-            重なり（上のバブルが消えるまで、下は選べない）
-          </label>
-          <label class="radio">
-            <input v-model="draft.kind" type="radio" value="refill" />
-            補充（消すと控えから順に出る）
-          </label>
-        </fieldset>
-
-        <fieldset>
           <legend>組数</legend>
           <div class="lab-row">
             <label v-for="sets in SET_CHOICES" :key="sets" class="radio">
@@ -354,48 +286,19 @@ onBeforeUnmount(() => {
           </div>
         </fieldset>
 
-        <fieldset v-if="draft.kind === 'stack'">
-          <legend>重なりの深さ</legend>
+        <fieldset>
+          <legend>盤面に出すバブル</legend>
           <div class="lab-row">
-            <label v-for="layers in LAYER_CHOICES" :key="layers" class="radio">
-              <input v-model="draft.layers" type="radio" :value="layers" />
-              {{ layers }} 層まで
+            <label
+              v-for="capacity in CAPACITY_CHOICES"
+              :key="capacity"
+              class="radio"
+            >
+              <input v-model="draft.capacity" type="radio" :value="capacity" />
+              {{ capacity }} 個
             </label>
           </div>
         </fieldset>
-
-        <template v-else>
-          <fieldset>
-            <legend>盤面に出すバブル</legend>
-            <div class="lab-row">
-              <label
-                v-for="capacity in CAPACITY_CHOICES"
-                :key="capacity"
-                class="radio"
-              >
-                <input
-                  v-model="draft.capacity"
-                  type="radio"
-                  :value="capacity"
-                />
-                {{ capacity }} 個
-              </label>
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend>控えの見せ方</legend>
-            <div class="lab-row">
-              <label
-                v-for="count in PREVIEW_CHOICES"
-                :key="count"
-                class="radio"
-              >
-                <input v-model="preview" type="radio" :value="count" />
-                {{ count === 0 ? "すべて" : `次の ${count} 個` }}
-              </label>
-            </div>
-          </fieldset>
-        </template>
 
         <p class="note" :class="{ 'lab-error': !draftFits }">{{ draftNote }}</p>
 
@@ -425,37 +328,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .lab-queue {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-}
-
-.lab-queue-count {
-  flex-shrink: 0;
+  margin: 0;
   font-size: var(--text-caption);
   font-weight: 700;
-}
-
-.lab-queue-list {
-  display: flex;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  overflow-x: auto;
-  list-style: none;
-}
-
-.lab-chip {
-  --size: 28px;
-  flex-shrink: 0;
-  width: var(--size);
-  height: var(--size);
-}
-
-/* The next three come out together. */
-.lab-chip:nth-child(3n):not(:last-child) {
-  margin-right: 6px;
 }
 
 .lab-options {

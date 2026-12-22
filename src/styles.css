@@ -503,22 +503,42 @@ button.plain,
   outline-offset: 5px;
 }
 
-/* Under a pile (the prototype of src/core/lab/): behind the bubbles that can
- * be chosen, paler, with its number in the part that shows below. */
-.bubble.under,
-.bubble.under.operator {
+/* Coming out next (the prototype of src/core/lab/): flat, pale and dashed,
+ * behind the bubbles that can be chosen. The number stays dark enough to
+ * read. */
+.bubble.waiting,
+.bubble.waiting.operator {
   z-index: 0;
 }
 
-.under .face {
-  place-items: end center;
-  padding-bottom: calc(var(--size) * 0.05);
-  font-size: calc(var(--size) * 0.34);
-  filter: saturate(0.7);
+.waiting .face,
+.waiting.operator .face {
+  border: 2px dashed rgb(var(--color-ink-rgb) / 45%);
+  box-shadow: none;
+  background: none;
+  color: rgb(var(--color-ink-rgb) / 68%);
 }
 
-.under.operator .face {
-  font-size: calc(var(--size) * 0.4);
+/* The pale fill, behind the number. */
+.waiting .face::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--ball, var(--operator));
+  content: "";
+  opacity: 0.28;
+}
+
+/* On the outer element: the face's own animations stay free. */
+.bubble.arrived {
+  animation: arrive 0.35s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0.35;
+  }
 }
 
 .burst .face {

@@ -4,7 +4,6 @@ import {
   type LongOptions,
   fitsOptions,
   generateLong,
-  pileCount,
 } from "../src/core/lab/long-generator";
 import {
   type LongPuzzle,
@@ -12,7 +11,6 @@ import {
   isLongCleared,
   isLongStuck,
   openIds,
-  pilesNow,
   queueNow,
   remainingIds,
 } from "../src/core/lab/long-puzzle";
@@ -23,7 +21,7 @@ import { longHint, solveLong } from "../src/core/lab/long-solver";
  * 13, 4 is +, 5 is −.
  */
 const PUZZLE: Puzzle = {
-  generatorVersion: "lab1",
+  generatorVersion: "lab2",
   difficulty: "normal",
   seed: "test",
   target: 10,
@@ -31,55 +29,36 @@ const PUZZLE: Puzzle = {
   operators: [1, 1, 0, 0],
 };
 
-/** 13 lies under one of the 3s. */
-const PILED: LongPuzzle = {
-  puzzle: PUZZLE,
-  layout: { kind: "stack", piles: [[2], [0, 3], [1], [4], [5]] },
-};
-
 const QUEUED: LongPuzzle = {
   puzzle: PUZZLE,
-  layout: { kind: "refill", order: [2, 1, 4, 3, 0, 5], capacity: 3 },
+  order: [2, 1, 4, 3, 0, 5],
+  capacity: 3,
 };
 
-describe("piles", () => {
-  it("lets only the tops be chosen", () => {
-    expect(openIds(PILED, [])).toEqual([0, 1, 2, 4, 5]);
-    expect(pilesNow(PILED, []).get(0)).toEqual([3]);
-    expect(remainingIds(PILED, [])).toHaveLength(6);
-  });
-
-  it("frees the bubble under one that went", () => {
-    const moves: Move[] = [[2, 4, 0]];
-    expect(canTakeOff(PILED, [], moves[0])).toBe(true);
-    expect(openIds(PILED, moves)).toEqual([1, 3, 5]);
-    expect(canTakeOff(PILED, moves, [3, 5, 1])).toBe(true);
-  });
-
-  it("refuses a bubble still covered", () => {
-    expect(canTakeOff(PILED, [], [3, 5, 1])).toBe(false);
-  });
-
-  it("tells a board that the piles keep from clearing", () => {
-    // 7 + the other 3 leaves 13 under the 3 it would need.
-    const wrong: Move[] = [[2, 4, 1]];
-    expect(solveLong(PILED, wrong).kind).toBe("dead");
-    expect(isLongStuck(PILED, wrong)).toBe(true);
-    expect(longHint(PILED, wrong)).toEqual({ kind: "back", count: 1 });
-  });
-
-  it("hints at a set that keeps the clear", () => {
-    expect(longHint(PILED, [])).toEqual({ kind: "move", move: [2, 4, 0] });
-  });
-});
+/**
+ * Target 10 with 7 + 3, 9 + 1 and 13 − 3, where 13 − 3 can also be made
+ * first. Ids: 0 is 1, 1 and 2 are the 3s, 3 is 7, 4 is 9, 5 is 13, 6 and 7
+ * are +, 8 is −. The − waits last.
+ */
+const LATE: LongPuzzle = {
+  puzzle: {
+    ...PUZZLE,
+    numbers: [1, 3, 3, 7, 9, 13],
+    operators: [2, 1, 0, 0],
+  },
+  order: [1, 3, 6, 5, 2, 7, 4, 0, 8],
+  capacity: 3,
+};
 
 describe("the queue", () => {
   it("brings three out for each set taken off", () => {
     expect(openIds(QUEUED, [])).toEqual([1, 2, 4]);
     expect(queueNow(QUEUED, [])).toEqual([3, 0, 5]);
+    expect(remainingIds(QUEUED, [])).toHaveLength(6);
     const moves: Move[] = [[2, 4, 1]];
     expect(openIds(QUEUED, moves)).toEqual([0, 3, 5]);
     expect(queueNow(QUEUED, moves)).toEqual([]);
+    expect(remainingIds(QUEUED, moves)).toEqual([0, 3, 5]);
     expect(canTakeOff(QUEUED, moves, [3, 5, 0])).toBe(true);
     expect(isLongCleared(QUEUED, [...moves, [3, 5, 0]])).toBe(true);
   });
@@ -87,25 +66,33 @@ describe("the queue", () => {
   it("refuses a bubble still waiting", () => {
     expect(canTakeOff(QUEUED, [], [3, 5, 1])).toBe(false);
   });
+
+  it("hints at a set that keeps the clear", () => {
+    expect(longHint(QUEUED, [])).toEqual({ kind: "move", move: [2, 4, 1] });
+  });
+
+  it("tells a board that only the queue keeps from clearing", () => {
+    // The values clear, but 13, 3 and + are out, and − never comes.
+    const moves: Move[] = [[3, 6, 1]];
+    expect(isLongStuck(LATE, moves)).toBe(true);
+    expect(solveLong(LATE, moves).kind).toBe("dead");
+    expect(solveLong(LATE, []).kind).toBe("dead");
+  });
 });
 
 const OPTIONS: readonly LongOptions[] = [
-  { kind: "stack", sets: 12, layers: 2, capacity: 24 },
-  { kind: "stack", sets: 24, layers: 3, capacity: 24 },
-  { kind: "stack", sets: 36, layers: 3, capacity: 24 },
-  { kind: "refill", sets: 24, layers: 3, capacity: 24 },
-  { kind: "refill", sets: 36, layers: 3, capacity: 18 },
+  { sets: 12, capacity: 18 },
+  { sets: 24, capacity: 24 },
+  { sets: 36, capacity: 18 },
+  { sets: 36, capacity: 36 },
 ];
 
 describe("the generator", () => {
   it("knows which options make a board", () => {
-    expect(
-      fitsOptions({ kind: "stack", sets: 36, layers: 2, capacity: 24 }),
-    ).toBe(false);
-    expect(
-      fitsOptions({ kind: "refill", sets: 6, layers: 3, capacity: 18 }),
-    ).toBe(false);
-    expect(pileCount(24, 3)).toBe(30);
+    expect(fitsOptions({ sets: 24, capacity: 24 })).toBe(true);
+    expect(fitsOptions({ sets: 6, capacity: 18 })).toBe(false);
+    expect(fitsOptions({ sets: 24, capacity: 20 })).toBe(false);
+    expect(fitsOptions({ sets: 24, capacity: 39 })).toBe(false);
   });
 
   it("gives the same board for the same seed", () => {
@@ -117,19 +104,12 @@ describe("the generator", () => {
   });
 
   it.each(OPTIONS)(
-    "makes boards that can be cleared: $kind $sets",
+    "makes boards that can be cleared: $sets sets, $capacity out",
     (options) => {
       for (let i = 0; i < 6; i += 1) {
         const long = generateLong(`seed-${i}`, options);
         expect(long.puzzle.numbers).toHaveLength(options.sets * 2);
-        if (long.layout.kind === "stack") {
-          expect(long.layout.piles.length).toBeLessThanOrEqual(36);
-          for (const pile of long.layout.piles) {
-            expect(pile.length).toBeLessThanOrEqual(options.layers);
-          }
-        } else {
-          expect(openIds(long, [])).toHaveLength(options.capacity);
-        }
+        expect(openIds(long, [])).toHaveLength(options.capacity);
         const solution = solveLong(long, []);
         expect(solution.kind).toBe("clear");
         if (solution.kind !== "clear") continue;

@@ -20,23 +20,15 @@ import {
   type LongPuzzle,
   isLongCleared,
   isLongStuck,
+  REFILL,
   openIds,
-  pileOf,
-  pilesNow,
   queueNow,
   remainingIds,
 } from "../core/lab/long-puzzle";
 import { type LongHint, longHint } from "../core/lab/long-solver";
-import { PILE_STEP } from "./bubble-motion";
 import { giveFeedback } from "./feedback";
 import { randomSeed } from "./puzzle-generation";
 import { useFormula } from "./use-formula";
-
-/**
- * The piles are sized as if they were this much of their room: they may
- * come closer than single bubbles, so that they are not too small to read.
- */
-const PILE_SHARE = 0.7;
 
 export interface LongGame {
   readonly options: LongOptions;
@@ -70,14 +62,8 @@ export function useLongPlay(settings: Ref<Settings>) {
   const queue = computed(() =>
     game.value ? queueNow(game.value.long, moves.value) : [],
   );
-  const piles = computed(() => {
-    const long = game.value?.long;
-    if (!long || long.layout.kind !== "stack") return undefined;
-    return {
-      under: pilesNow(long, moves.value),
-      pileOf: (id: BubbleId) => pileOf(long, id),
-    };
-  });
+  /** The ones the next set brings out, shown behind the board's bubbles. */
+  const coming = computed(() => queue.value.slice(0, REFILL));
   const stuck = computed(
     () => !!game.value && isLongStuck(game.value.long, moves.value),
   );
@@ -88,27 +74,13 @@ export function useLongPlay(settings: Ref<Settings>) {
     () => new Set(hint.value?.kind === "move" ? hint.value.move : []),
   );
 
-  /**
-   * What the board is sized for: the bubbles that start out, a pile as
-   * large as the room it keeps (src/ui/BubbleBoard.vue).
-   */
+  /** What the board is sized for: the bubbles that start out. */
   const counts = computed(() => {
     const long = game.value?.long;
     if (!long) return { numbers: 0, operators: 0 };
-    const { puzzle, layout } = long;
-    const sized = { numbers: 0, operators: 0 };
-    const add = (id: BubbleId, room: number) => {
-      if (isNumberBubble(puzzle, id)) sized.numbers += room;
-      else sized.operators += room;
-    };
-    if (layout.kind === "stack") {
-      for (const pile of layout.piles) {
-        add(pile[0], PILE_SHARE * (1 + (pile.length - 1) * PILE_STEP) ** 2);
-      }
-    } else {
-      for (const id of layout.order.slice(0, layout.capacity)) add(id, 1);
-    }
-    return sized;
+    const out = openIds(long, []);
+    const numbers = out.filter((id) => isNumberBubble(long.puzzle, id)).length;
+    return { numbers, operators: out.length - numbers };
   });
 
   const formula = useFormula({
@@ -211,7 +183,7 @@ export function useLongPlay(settings: Ref<Settings>) {
     open,
     remaining,
     queue,
-    piles,
+    coming,
     stuck,
     elapsedSeconds,
     focus,

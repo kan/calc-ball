@@ -93,12 +93,12 @@ function isChecked(event: Event): boolean {
   return (event.target as HTMLInputElement).checked;
 }
 
-/** The browser's install prompt, or the steps on iPhone and iPad. */
 /** The board is saved as it is, and comes back on the way back. */
 function openLab(): void {
   window.location.href = `${window.location.pathname}?lab`;
 }
 
+/** The browser's install prompt, or the steps on iPhone and iPad. */
 function install(): void {
   if (installOffer.value === "steps") {
     page.value = "install";
