@@ -37,7 +37,7 @@ export function hidden(puzzle: Puzzle): Puzzle {
 
 export type Written = readonly [large: number, Operator, small: number];
 
-/** The formula's bubbles among those left. */
+/** The formula's bubbles among those left, on the board or waiting. */
 export function moveFor(
   puzzle: Puzzle,
   moves: readonly Move[],
@@ -66,5 +66,24 @@ export const UNDECIDED = handMade(
   [1, 2, 2, 3, 3, 3, 3, 3, 4, 4, 6, 6, 12, 18, 24, 24],
   [1, 1, 3, 3],
 );
+
+/**
+ * Target 10 with 5 × 2 and then 12 − 2, three out at a time. Ids: 0 and 1 are
+ * the 2s, 2 is 5, 3 is 12, 4 is −, 5 is ×.
+ */
+export const QUEUED: Puzzle = {
+  ...handMade(10, [2, 2, 5, 12], [0, 1, 1, 0]),
+  refill: { capacity: 3, order: [2, 0, 5, 3, 1, 4] },
+};
+
+/**
+ * Target 10 with 7 + 3, 12 − 2, 5 × 2 and 13 − 3, six out. Made first,
+ * 13 − 3 leaves no − for the 12 and no 3 for the 7 before the last three
+ * come: the values still clear, and only the order does not.
+ */
+export const LATE: Puzzle = {
+  ...handMade(10, [7, 3, 13, 3, 12, 2, 5, 2], [1, 2, 1, 0]),
+  refill: { capacity: 6, order: [5, 2, 8, 7, 9, 4, 0, 6, 1, 3, 10, 11] },
+};
 
 export const PLAY_ID = "01234567-89ab-4cde-8f01-23456789abcd";

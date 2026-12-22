@@ -6,13 +6,16 @@ import {
   isStuck,
   judge,
   newBoard,
+  open,
   provisionalTarget,
   redo,
+  remaining,
   restart,
   reveal,
   undo,
+  waiting,
 } from "../src/core/play";
-import { handMade, hidden, moveFor, played } from "./helpers";
+import { LATE, QUEUED, handMade, hidden, moveFor, played } from "./helpers";
 
 /** Target 10: 7 + 3, 13 − 3, 40 ÷ 4, 5 × 2. */
 const shown = handMade(10, [7, 3, 13, 3, 40, 4, 5, 2], [1, 1, 1, 1]);
@@ -83,6 +86,46 @@ describe("stuck and dead boards (DESIGN.md 6.1, 6.2)", () => {
     expect(isStuck(trap, newBoard())).toBe(false);
     expect(isStuck(puzzle, played(puzzle, all))).toBe(false);
     expect(isDead(puzzle, played(puzzle, all))).toBe(false);
+  });
+});
+
+describe("bubbles that wait (DESIGN.md 3.1)", () => {
+  it("brings the next three out for each set, and undo sends them back", () => {
+    const start = newBoard();
+    expect(open(QUEUED, start)).toEqual([0, 2, 5]);
+    expect(waiting(QUEUED, start)).toEqual([3, 1, 4]);
+    expect(remaining(QUEUED, start)).toHaveLength(6);
+    const board = played(QUEUED, [[5, "×", 2]]);
+    expect(open(QUEUED, board)).toEqual([1, 3, 4]);
+    expect(waiting(QUEUED, board)).toEqual([]);
+    expect(remaining(QUEUED, board)).toEqual([1, 3, 4]);
+    expect(waiting(QUEUED, undo(board))).toEqual([3, 1, 4]);
+    expect(isCleared(QUEUED, redo(undo(board)))).toBe(false);
+    const both = [
+      [5, "×", 2],
+      [12, "−", 2],
+    ] as const;
+    expect(isCleared(QUEUED, played(QUEUED, both))).toBe(true);
+  });
+
+  it("has every bubble out where nothing waits", () => {
+    const board = played(puzzle, all.slice(0, 1));
+    expect(open(puzzle, board)).toEqual(remaining(puzzle, board));
+    expect(waiting(puzzle, board)).toEqual([]);
+  });
+
+  it("is stuck by the board alone, though the queue would help", () => {
+    const board = played(LATE, [[13, "−", 3]]);
+    expect(isStuck(LATE, board)).toBe(true);
+    expect(isStuck({ ...LATE, refill: undefined }, board)).toBe(false);
+  });
+
+  it("is dead when only the order keeps it from clearing", () => {
+    const board = played(LATE, [[13, "−", 3]]);
+    expect(isDead(LATE, newBoard())).toBe(false);
+    expect(isDead(LATE, board)).toBe(true);
+    expect(isDead({ ...LATE, refill: undefined }, board)).toBe(false);
+    expect(isDead(LATE, played(LATE, [[7, "+", 3]]))).toBe(false);
   });
 });
 

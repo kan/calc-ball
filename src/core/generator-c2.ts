@@ -1,0 +1,164 @@
+/**
+ * Generator c2: 中級 with 補充 (DESIGN.md 3.1 and 14.1). It makes no other
+ * difficulty; those stay with c1. The sets are drawn as c1 draws them, then
+ * an order to take them off, and then an order for the bubbles to come out
+ * that lets it work. Once released it is frozen, as c1 is.
+ */
+import { drawFormula, drawOperators, drawTarget } from "./generator-c1";
+import {
+  type BubbleId,
+  type Move,
+  OPERATORS,
+  type Operator,
+  type OperatorCounts,
+  type Puzzle,
+  REFILL_SIZE,
+  type RefillingSet,
+  bubbleValue,
+} from "./model";
+import { type RandomSource, createWideSeededRandom, shuffled } from "./random";
+import { fullPool, openMoves } from "./rules";
+import { clearableTargets, isBoardClearable, takeInTurn } from "./solver";
+import { type TechniqueId, boardSolvableByTechniques } from "./techniques";
+
+export const C2 = "c2";
+export const C2_SETS = 18;
+export const C2_CAPACITY = 24;
+
+/** Tries are counted, never timed, so a seed always gives the same board. */
+const MAX_ATTEMPTS = 5000;
+
+/** Named here for the same reason as c1's (src/core/generator-c1.ts). */
+const C2_TECHNIQUES: readonly TechniqueId[] = ["ONLY_PARTNER", "ONLY_OPERATOR"];
+
+const C2_MIN_TRAP_PERCENT = 25;
+
+type Candidate = Required<
+  Pick<Puzzle, "target" | "numbers" | "operators" | "refill">
+>;
+
+/**
+ * The order is drawn one place at a time, at random among the bubbles that
+ * still leave each set out in time for its turn: the set taken off `i`-th
+ * (from 0) has to be out before `capacity + 3i`.
+ */
+function drawOrder(
+  sets: readonly Move[],
+  capacity: number,
+  random: RandomSource,
+): BubbleId[] {
+  const due = new Map<BubbleId, number>();
+  sets.forEach((set, i) => {
+    for (const id of set) due.set(id, capacity + REFILL_SIZE * i);
+  });
+  /**
+   * Whether the bubbles can still come out in time from `place` on. They are
+   * always in the order they are due, as `due` is and `left` stays.
+   */
+  const inTime = (rest: readonly BubbleId[], place: number) =>
+    rest.every((id, k) => place + k < due.get(id)!);
+  let left = [...due.keys()];
+  const order: BubbleId[] = [];
+  while (left.length > 0) {
+    // There always is one: the bubble due first.
+    const next = shuffled(left, random).find((id) =>
+      inTime(
+        left.filter((other) => other !== id),
+        order.length + 1,
+      ),
+    )!;
+    order.push(next);
+    left = left.filter((id) => id !== next);
+  }
+  return order;
+}
+
+/** The same order with equal bubbles in id order (Refill in model.ts). */
+function withEqualsInIdOrder(
+  bubbles: Pick<Puzzle, "numbers" | "operators">,
+  order: readonly BubbleId[],
+): BubbleId[] {
+  const equals = new Map<number | Operator, BubbleId[]>();
+  for (const id of [...order].sort((a, b) => a - b)) {
+    const value = bubbleValue(bubbles, id);
+    equals.set(value, [...(equals.get(value) ?? []), id]);
+  }
+  return order.map((id) => equals.get(bubbleValue(bubbles, id))!.shift()!);
+}
+
+function drawCandidate(target: number, random: RandomSource): Candidate {
+  const formulas = drawOperators(C2_SETS, target, random).map((operator) =>
+    drawFormula(target, operator, random),
+  );
+  const bubbles = {
+    numbers: formulas
+      .flatMap(({ large, small }) => [large, small])
+      .sort((a, b) => a - b),
+    operators: OPERATORS.map(
+      (operator) => formulas.filter((f) => f.operator === operator).length,
+    ) as unknown as OperatorCounts,
+  };
+  const sets = shuffled(takeInTurn(bubbles, [], formulas)!, random);
+  const order = drawOrder(sets, C2_CAPACITY, random);
+  return {
+    target,
+    ...bubbles,
+    refill: {
+      capacity: C2_CAPACITY,
+      order: withEqualsInIdOrder(bubbles, order),
+    },
+  };
+}
+
+export interface FirstMoves {
+  /** Different sets on the board that make the target. */
+  readonly formulas: number;
+  /** How many of them leave a dead board. */
+  readonly traps: number;
+}
+
+/**
+ * How open the first move is. On a board without a queue it counts the same
+ * as c1's measureOpening.
+ */
+export function measureFirstMoves(
+  board: RefillingSet,
+  target: number,
+): FirstMoves {
+  const moves = openMoves(board, [], target);
+  return {
+    formulas: moves.length,
+    traps: moves.filter((move) => !isBoardClearable(board, [move], target))
+      .length,
+  };
+}
+
+/**
+ * Steps 4 to 6 of DESIGN.md 14.1. Almost every candidate has one target
+ * only, so that is asked last.
+ */
+function isSound(candidate: Candidate): boolean {
+  const { target } = candidate;
+  // Taking off a whole clear, this is also the check that there is one.
+  if (!boardSolvableByTechniques(candidate, target, C2_TECHNIQUES)) {
+    return false;
+  }
+  const { formulas, traps } = measureFirstMoves(candidate, target);
+  return (
+    traps * 100 >= formulas * C2_MIN_TRAP_PERCENT &&
+    clearableTargets(fullPool(candidate)).join() === String(target)
+  );
+}
+
+/** The target is drawn once and kept through the tries, as in c1. */
+export function generateC2(seed: string): Puzzle {
+  const name = `${C2}:normal`;
+  const target = drawTarget(createWideSeededRandom(`${name}:target:${seed}`));
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const random = createWideSeededRandom(`${name}:${attempt}:${seed}`);
+    const candidate = drawCandidate(target, random);
+    if (!isSound(candidate)) continue;
+    return { generatorVersion: C2, difficulty: "normal", seed, ...candidate };
+  }
+  throw new Error(`No normal board within ${MAX_ATTEMPTS} attempts.`);
+}

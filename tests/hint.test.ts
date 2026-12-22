@@ -12,12 +12,13 @@ import {
   isCleared,
   isDead,
   newBoard,
+  open,
   restart,
   takeOff,
   undo,
 } from "../src/core/play";
 import { hintText, nextHintLabel } from "../src/ui/hint-view";
-import { UNDECIDED, handMade, hidden, played } from "./helpers";
+import { LATE, QUEUED, UNDECIDED, handMade, hidden, played } from "./helpers";
 
 const puzzle = handMade(10, [7, 3, 13, 3, 40, 4, 5, 2], [1, 1, 1, 1]);
 
@@ -44,21 +45,41 @@ describe("hints on a board that can be cleared", () => {
     expect(isDead(UNDECIDED, takeOff(start, hint.move))).toBe(false);
   });
 
-  it("clears every generated board when followed to the end", () => {
-    for (let i = 0; i < 60; i += 1) {
-      const made = generatePuzzle(`hint-${i}`, "normal");
-      let board = newBoard();
-      while (!isCleared(made, board)) {
-        const hint = findHint(made, board)!;
-        if (hint.kind !== "technique" && hint.kind !== "solver") {
-          throw new Error(`Unexpected ${hint.kind}`);
-        }
-        board = applyHint(board, hint)!;
-        expect(isDead(made, board)).toBe(false);
-      }
-      expect(findHint(made, board)).toBeUndefined();
-    }
+  it("shows no set that waits, nor a decided one that spoils the order", () => {
+    // 13 has one partner and is the largest, but 13 − 3 first is a dead end.
+    const hint = findHint(LATE, newBoard())!;
+    expect(hint).toMatchObject({
+      kind: "technique",
+      formula: { large: 7, operator: "+", small: 3 },
+    });
+    expect(hintText(hint, 2, 10)).toContain("控えも含めて 3 だけ");
+    const last = findHint(QUEUED, played(QUEUED, [[5, "×", 2]]))!;
+    expect(hintText(last, 2, 10)).not.toContain("控え");
+    // 12 − 2 is decided too, and all of it waits.
+    const next = findHint(QUEUED, newBoard())!;
+    expect(next).toMatchObject({ move: [2, 5, 0] });
   });
+
+  it.each(["c1", "c2"])(
+    "clears every %s board followed to the end",
+    (version) => {
+      for (let i = 0; i < 60; i += 1) {
+        const made = generatePuzzle(`hint-${i}`, "normal", version);
+        let board = newBoard();
+        while (!isCleared(made, board)) {
+          const hint = findHint(made, board)!;
+          if (hint.kind !== "technique" && hint.kind !== "solver") {
+            throw new Error(`Unexpected ${hint.kind}`);
+          }
+          const out = open(made, board);
+          expect(hint.move.every((id) => out.includes(id))).toBe(true);
+          board = applyHint(board, hint)!;
+          expect(isDead(made, board)).toBe(false);
+        }
+        expect(findHint(made, board)).toBeUndefined();
+      }
+    },
+  );
 });
 
 describe("hints on a dead board (DESIGN.md 11.2)", () => {
@@ -75,6 +96,15 @@ describe("hints on a dead board (DESIGN.md 11.2)", () => {
     expect(isDead(wide, applyHint(board, hint)!)).toBe(false);
     expect(isDead(wide, undo(board, 1))).toBe(true);
     expect(hintText(hint, 2, 10)).toContain("2 組戻す");
+  });
+
+  it("goes back when only the order spoiled it", () => {
+    const board = played(LATE, [[13, "−", 3]]);
+    expect(findHint(LATE, board)).toEqual({
+      kind: "dead",
+      undoCount: 1,
+      wrongTarget: false,
+    });
   });
 
   it("keeps the sets before the mistake", () => {
@@ -135,14 +165,17 @@ it("has words for every stage of every kind", () => {
       },
       formula,
       move,
+      queued: false,
     },
     {
       kind: "technique",
       technique: { id: "ONLY_OPERATOR", operator: "+", formula },
       formula,
       move,
+      queued: true,
     },
-    { kind: "solver", formula, move },
+    { kind: "solver", formula, move, queued: false },
+    { kind: "solver", formula, move, queued: true },
     { kind: "dead", undoCount: 3, wrongTarget: false },
     { kind: "dead", undoCount: 3, wrongTarget: true },
     { kind: "deduce", divisions: [2], largest: [1] },

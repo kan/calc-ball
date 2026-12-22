@@ -1,39 +1,88 @@
 import { C1, C1_SET_COUNTS, generateC1 } from "./generator-c1";
+import { C2, C2_CAPACITY, C2_SETS, generateC2 } from "./generator-c2";
 import { type Difficulty, type Puzzle } from "./model";
 
-/** The version new puzzles are made with. */
-export const CURRENT_GENERATOR_VERSION = C1;
-
-interface VersionedGenerator {
-  generate(seed: string, difficulty: Difficulty): Puzzle;
-  readonly setCounts: Readonly<Record<Difficulty, number>>;
-}
-
-/** Every released version stays here, frozen (DESIGN.md chapter 14). */
-const GENERATORS: Readonly<Record<string, VersionedGenerator>> = {
-  [C1]: { generate: generateC1, setCounts: C1_SET_COUNTS },
+/**
+ * The version new puzzles are made with. A difficulty that a new version
+ * does not change stays with the old one, and so do its puzzle IDs.
+ */
+const CURRENT_VERSIONS: Readonly<Record<Difficulty, string>> = {
+  easy: C1,
+  normal: C2,
+  hard: C1,
 };
 
-export function isSupportedGeneratorVersion(version: string): boolean {
-  return Object.prototype.hasOwnProperty.call(GENERATORS, version);
+export function currentGeneratorVersion(difficulty: Difficulty): string {
+  return CURRENT_VERSIONS[difficulty];
 }
 
-function generatorOf(version: string): VersionedGenerator {
-  if (!isSupportedGeneratorVersion(version)) {
-    throw new Error(`Unknown generator version: ${version}`);
+/** What the boards of a version and difficulty have in common. */
+export interface BoardShape {
+  readonly sets: number;
+  /** How many bubbles start on the board; undefined for all of them. */
+  readonly capacity?: number;
+}
+
+interface VersionedGenerator {
+  readonly shape: BoardShape;
+  generate(seed: string): Puzzle;
+}
+
+const c1 = (difficulty: Difficulty): VersionedGenerator => ({
+  shape: { sets: C1_SET_COUNTS[difficulty] },
+  generate: (seed) => generateC1(seed, difficulty),
+});
+
+/**
+ * Every released version stays here, frozen (DESIGN.md chapter 14), with the
+ * difficulties it makes.
+ */
+const GENERATORS = new Map<
+  string,
+  Partial<Readonly<Record<Difficulty, VersionedGenerator>>>
+>([
+  [C1, { easy: c1("easy"), normal: c1("normal"), hard: c1("hard") }],
+  [
+    C2,
+    {
+      normal: {
+        shape: { sets: C2_SETS, capacity: C2_CAPACITY },
+        generate: generateC2,
+      },
+    },
+  ],
+]);
+
+/** Whether the version makes boards of the difficulty. */
+export function isSupportedGenerator(
+  version: string,
+  difficulty: Difficulty,
+): boolean {
+  return GENERATORS.get(version)?.[difficulty] !== undefined;
+}
+
+function generatorOf(
+  version: string,
+  difficulty: Difficulty,
+): VersionedGenerator {
+  const generator = GENERATORS.get(version)?.[difficulty];
+  if (!generator) {
+    throw new Error(`No ${difficulty} boards in generator ${version}.`);
   }
-  return GENERATORS[version];
+  return generator;
 }
 
 export function generatePuzzle(
   seed: string,
   difficulty: Difficulty,
-  version: string = CURRENT_GENERATOR_VERSION,
+  version: string = currentGeneratorVersion(difficulty),
 ): Puzzle {
-  return generatorOf(version).generate(seed, difficulty);
+  return generatorOf(version, difficulty).generate(seed);
 }
 
-/** How many sets the version's boards have at the difficulty. */
-export function setCountOf(version: string, difficulty: Difficulty): number {
-  return generatorOf(version).setCounts[difficulty];
+export function boardShapeOf(
+  version: string,
+  difficulty: Difficulty,
+): BoardShape {
+  return generatorOf(version, difficulty).shape;
 }

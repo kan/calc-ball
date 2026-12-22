@@ -5,6 +5,7 @@
  * from the time and the hints kept here.
  */
 import { type Attempt, isCount, isPlayId, parseAttempt } from "./attempt";
+import { currentGeneratorVersion } from "./generator";
 import { type Difficulty, type Move } from "./model";
 import { encodeSeedCode, parseSavedSeedCode } from "./seed-code";
 import {
@@ -110,6 +111,7 @@ export interface RecordSummary {
   /** Attempts in the history, cleared or not. */
   readonly plays: number;
   readonly clears: number;
+  /** From here on, of the boards the current generator version makes. */
   readonly averageSeconds?: number;
   readonly averageHints?: number;
   /** The fastest clear, leaving out those that looked at the answer. */
@@ -131,16 +133,21 @@ export function summarize(
   const clears = plays.filter(
     (play): play is CompletedPlay => play.status === "completed",
   );
+  // Another version may make boards of another size, whose times would not
+  // compare (中級 of c1 has 12 sets, of c2 18).
+  const alike = clears.filter(
+    (play) => play.generatorVersion === currentGeneratorVersion(difficulty),
+  );
   const average = (value: (play: CompletedPlay) => number) =>
-    clears.length === 0
+    alike.length === 0
       ? undefined
-      : clears.reduce((sum, play) => sum + value(play), 0) / clears.length;
+      : alike.reduce((sum, play) => sum + value(play), 0) / alike.length;
   return {
     plays: plays.length,
     clears: clears.length,
     averageSeconds: average((play) => play.elapsedSeconds),
     averageHints: average((play) => play.hintsUsed),
-    fastest: clears
+    fastest: alike
       .filter((play) => !play.revealed)
       .reduce<CompletedPlay | undefined>(
         (best, play) =>

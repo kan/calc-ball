@@ -1,4 +1,4 @@
-import { isSupportedGeneratorVersion } from "./generator";
+import { isSupportedGenerator } from "./generator";
 import { type Difficulty, isDifficulty } from "./model";
 
 /**
@@ -67,7 +67,7 @@ export function parseSeedCode(text: string): SeedCode | undefined {
   const parts = trimmed.split(":");
   if (parts.length !== 4 || parts[0] !== PREFIX) return undefined;
   const [, version, difficulty, encodedSeed] = parts;
-  if (!isSupportedGeneratorVersion(version) || !isDifficulty(difficulty)) {
+  if (!isDifficulty(difficulty) || !isSupportedGenerator(version, difficulty)) {
     return undefined;
   }
   let seed: string;

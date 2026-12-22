@@ -10,6 +10,7 @@ import {
   MAX_TARGET,
   MIN_TARGET,
   OPERATORS,
+  REFILL_SIZE,
 } from "../core/model";
 import { poolOf } from "../core/rules";
 import { type Selection, formulaSlots } from "../core/selection";
@@ -18,7 +19,10 @@ import { type JudgedFormula } from "./use-formula";
 
 const props = defineProps<{
   bubbles: BubbleSet;
+  /** Every bubble not yet taken off, the waiting ones too. */
   remaining: readonly BubbleId[];
+  /** 控え: those still to come out, the next first; none on most boards. */
+  queue?: readonly BubbleId[];
   selection: Selection;
   judged?: JudgedFormula;
   /** Undefined shows 「？」: the first formula decides it. */
@@ -28,7 +32,17 @@ const props = defineProps<{
   disabled: boolean;
 }>();
 
-const emit = defineEmits<{ choose: [id: BubbleId] }>();
+const emit = defineEmits<{ choose: [id: BubbleId]; openQueue: [] }>();
+
+/** The next ones are only drawn on the board, so a reader gets them here. */
+const queueName = computed(() => {
+  const queue = props.queue ?? [];
+  const next = queue
+    .slice(0, REFILL_SIZE)
+    .map((id) => bubbleName(props.bubbles, id))
+    .join("、");
+  return `控え ${queue.length} 個。次は ${next}。一覧を見る`;
+});
 
 /** The formula just judged stays in the slots for a moment. */
 const slots = computed(
@@ -110,6 +124,17 @@ const targetName = computed(() => {
     </div>
     <div class="left-row">
       <span class="left-count">残り {{ remaining.length }}</span>
+      <button
+        v-if="queue?.length"
+        type="button"
+        class="queue-button"
+        :disabled="disabled"
+        :aria-label="queueName"
+        aria-haspopup="dialog"
+        @click="emit('openQueue')"
+      >
+        控え {{ queue.length }} 個
+      </button>
       <span v-if="target === undefined" class="range-note">
         答えは {{ MIN_TARGET }}〜{{ MAX_TARGET }}
       </span>

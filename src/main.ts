@@ -1,4 +1,4 @@
-import { type Component, createApp } from "vue";
+import { createApp } from "vue";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App.vue";
 import { startId } from "./ui/auth";
@@ -9,12 +9,7 @@ import "./styles.css";
 
 // Before mounting: the browser's install prompt may come before the screens.
 startInstallOffer();
-// `?lab`: the prototype of longer puzzles (issue #8), loaded only there.
-const lab = new URLSearchParams(window.location.search).has("lab");
-const root: Promise<Component> = lab
-  ? import("./LabApp.vue").then((module) => module.default)
-  : Promise.resolve(App);
-void root.then((component) => createApp(component).mount("#app"));
+createApp(App).mount("#app");
 // The kan-game.app ID (src/ui/auth.ts). The board does not wait for it.
 startId();
 

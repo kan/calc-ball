@@ -79,6 +79,26 @@ describe("the history", () => {
     ]);
   });
 
+  it("compares times only among the boards made now", () => {
+    const short = { ...played, difficulty: "normal" } as const;
+    const long = { ...short, generatorVersion: "c2" };
+    let history = cleared(emptyHistory(id(0)), 1, 60, short);
+    expect(summarize(history, "normal")).toMatchObject({
+      plays: 1,
+      clears: 1,
+      averageSeconds: undefined,
+      fastest: undefined,
+    });
+    history = cleared(history, 2, 200, long);
+    expect(summarize(history, "normal")).toMatchObject({
+      plays: 2,
+      clears: 2,
+      averageSeconds: 200,
+      fastest: { playId: id(2) },
+    });
+    expect(recentPlays(history, "normal", 5)).toHaveLength(2);
+  });
+
   it("comes back from storage with its owner", () => {
     const storage = new MemoryStorage();
     const empty = loadResultHistory(storage, () => id(7));

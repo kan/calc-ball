@@ -9,6 +9,8 @@ import {
   type Operator,
   OPERATORS,
   MAX_NUMBER,
+  REFILL_SIZE,
+  type RefillingSet,
   bubbleCount,
   isNumberBubble,
   operatorOf,
@@ -89,35 +91,60 @@ export function isWellFormedMove(
 }
 
 /**
- * Whether the sets can be taken off one after another, all with the target
- * as their answer. Bubbles may be left over.
+ * Whether the sets can be taken off one after another, each once its bubbles
+ * are out, all with the target as their answer. Bubbles may be left over.
  */
 export function movesFit(
-  bubbles: BubbleSet,
+  bubbles: RefillingSet,
   moves: readonly (readonly number[])[],
   target: number,
 ): boolean {
   const used = new Set<number>();
-  for (const move of moves) {
+  for (const [index, move] of moves.entries()) {
     if (!isWellFormedMove(bubbles, move)) return false;
     if (moveAnswer(bubbles, move) !== target) return false;
+    const waiting = waitingBubbles(bubbles, index);
     for (const id of move) {
-      if (used.has(id)) return false;
+      if (used.has(id) || waiting.includes(id)) return false;
       used.add(id);
     }
   }
   return true;
 }
 
-/** The bubbles still on the board, in id order. */
+/**
+ * The bubbles in the queue once so many sets are off, the next first. Which
+ * sets they were makes no difference (DESIGN.md 3.1).
+ */
+export function waitingBubbles(
+  { refill }: RefillingSet,
+  setsOff: number,
+): readonly BubbleId[] {
+  return refill
+    ? refill.order.slice(refill.capacity + setsOff * REFILL_SIZE)
+    : [];
+}
+
+/** The bubbles on the board, those that can be chosen, in id order. */
+export function openBubbles(
+  bubbles: RefillingSet,
+  moves: readonly Move[],
+): BubbleId[] {
+  const waiting = new Set(waitingBubbles(bubbles, moves.length));
+  return remainingBubbles(bubbles, moves).filter((id) => !waiting.has(id));
+}
+
+/** The bubbles not yet taken off, on the board or waiting, in id order. */
 export function remainingBubbles(
   bubbles: BubbleSet,
   moves: readonly Move[],
 ): BubbleId[] {
   const gone = new Set<BubbleId>(moves.flat());
-  return Array.from({ length: bubbleCount(bubbles) }, (_, id) => id).filter(
-    (id) => !gone.has(id),
-  );
+  const total = bubbleCount(bubbles);
+  const left: BubbleId[] = [];
+  // A plain loop: making a board spends much of its time here.
+  for (let id = 0; id < total; id += 1) if (!gone.has(id)) left.push(id);
+  return left;
 }
 
 /**
@@ -153,6 +180,18 @@ export interface Formula {
   readonly small: number;
 }
 
+/** What a set says, as values. */
+export function formulaOf(
+  bubbles: BubbleSet,
+  [large, operator, small]: Move,
+): Formula {
+  return {
+    large: bubbles.numbers[large],
+    operator: operatorOf(bubbles, operator),
+    small: bubbles.numbers[small],
+  };
+}
+
 /** Whether the pool still holds the formula's three bubbles. */
 function holds(pool: Pool, large: number, small: number): boolean {
   return (
@@ -174,6 +213,21 @@ export function formulasFor(pool: Pool, target: number): Formula[] {
     }
   }
   return found;
+}
+
+/**
+ * The sets on the board that make the target, one for each formula: equal
+ * bubbles are alike.
+ */
+export function openMoves(
+  board: RefillingSet,
+  moves: readonly Move[],
+  target: number,
+): Move[] {
+  const open = openBubbles(board, moves);
+  return formulasFor(poolOf(board, open), target).map((formula) =>
+    bubblesFor(board, open, formula)!,
+  );
 }
 
 /** The smaller number that makes the target with `large`, if there is one. */

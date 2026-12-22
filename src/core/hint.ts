@@ -14,13 +14,13 @@ import {
   type PlayBoard,
   aimedTarget,
   isCleared,
+  open,
   remaining,
-  remainingPool,
   takeOff,
   undo,
 } from "./play";
-import { type Formula, bubblesFor, poolOf } from "./rules";
-import { isClearable, solve } from "./solver";
+import { type Formula, bubblesFor, formulaOf, poolOf } from "./rules";
+import { isBoardClearable, solveBoard } from "./solver";
 import { type TechniqueStep, findTechniques } from "./techniques";
 
 export type HintStage = 1 | 2 | 3;
@@ -32,12 +32,18 @@ export type Hint =
       readonly technique: TechniqueStep;
       readonly formula: Formula;
       readonly move: Move;
+      /** Bubbles still wait, and were counted: the reason has to say so. */
+      readonly queued: boolean;
     }
-  /** No technique applies: a set of a full clear the solver found. */
+  /**
+   * No technique decides a set that can be taken off now: the next set of a
+   * full clear the solver found.
+   */
   | {
       readonly kind: "solver";
       readonly formula: Formula;
       readonly move: Move;
+      readonly queued: boolean;
     }
   /** A dead board: go back this many sets (DESIGN.md 11.2). */
   | {
@@ -76,21 +82,29 @@ export function findHint(puzzle: Puzzle, board: PlayBoard): Hint | undefined {
     return { kind: "deduce", divisions, largest };
   }
 
-  const pool = poolOf(puzzle, ids);
-  const solution = solve(pool, target);
+  const solution = solveBoard(puzzle, board.moves, target);
   if (!solution) return deadHint(puzzle, board, target);
 
-  const [technique] = findTechniques(pool, target);
-  const formula = technique?.formula ?? solution[0];
-  const move = bubblesFor(puzzle, ids, formula)!;
-  return technique
-    ? { kind: "technique", technique, formula, move }
-    : { kind: "solver", formula, move };
+  // The queue counts in what is decided, but only a set wholly on the board
+  // can be shown (DESIGN.md 11.1).
+  const onBoard = open(puzzle, board);
+  const queued = onBoard.length < ids.length;
+  for (const technique of findTechniques(poolOf(puzzle, ids), target)) {
+    const { formula } = technique;
+    const move = bubblesFor(puzzle, onBoard, formula);
+    // A decided set always fits the values; that the ones coming out still
+    // come in time is asked of the solver.
+    if (move && isBoardClearable(puzzle, [...board.moves, move], target)) {
+      return { kind: "technique", technique, formula, move, queued };
+    }
+  }
+  const [move] = solution;
+  return { kind: "solver", formula: formulaOf(puzzle, move), move, queued };
 }
 
 function deadHint(puzzle: Puzzle, board: PlayBoard, target: number): Hint {
   for (let count = 1; count < board.moves.length; count += 1) {
-    if (isClearable(remainingPool(puzzle, undo(board, count)), target)) {
+    if (isBoardClearable(puzzle, undo(board, count).moves, target)) {
       return { kind: "dead", undoCount: count, wrongTarget: false };
     }
   }

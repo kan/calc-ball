@@ -1,30 +1,27 @@
 /**
- * `npm run measure [boards]`: what the current generator's boards are like
- * and how long they take (DESIGN.md 14.2).
+ * `npm run measure [boards]`: what the boards made now are like, and how
+ * long they take (DESIGN.md 14.2).
  */
 import { performance } from "node:perf_hooks";
-import { measureOpening } from "../src/core/generator-c1";
+import { measureFirstMoves } from "../src/core/generator-c2";
 import { generatePuzzle } from "../src/core/generator";
 import {
   DIFFICULTIES,
   MAX_NUMBER,
   MAX_TARGET,
   MIN_TARGET,
+  type Move,
   OPERATORS,
+  type Puzzle,
+  setCount,
 } from "../src/core/model";
 import {
   type RandomSource,
   createWideSeededRandom,
   randomInt,
 } from "../src/core/random";
-import {
-  type Pool,
-  calculate,
-  formulasFor,
-  fullPool,
-  without,
-} from "../src/core/rules";
-import { decidedFormulas } from "../src/core/techniques";
+import { type Pool, calculate, fullPool, openMoves } from "../src/core/rules";
+import { decidedMoves } from "../src/core/techniques";
 
 const boards = Number(process.argv[2] ?? 400);
 const PLAYOUTS = 60;
@@ -39,27 +36,26 @@ function quantile(values: readonly number[], p: number): number {
 }
 
 /** Takes formulas off at random; whether everything went. */
-function randomPlayClears(
-  start: Pool,
-  target: number,
-  random: RandomSource,
-): boolean {
-  let pool = start;
+function randomPlayClears(puzzle: Puzzle, random: RandomSource): boolean {
+  const moves: Move[] = [];
   for (;;) {
-    const formulas = formulasFor(pool, target);
-    if (formulas.length === 0) return pool.numbers.every((n) => n === 0);
-    pool = without(pool, formulas[randomInt(random, formulas.length)]);
+    const choices = openMoves(puzzle, moves, puzzle.target);
+    if (choices.length === 0) return moves.length === setCount(puzzle);
+    moves.push(choices[randomInt(random, choices.length)]);
   }
 }
 
-/** How many sets the techniques decide, averaged along one clear. */
-function decidedAlongClear(start: Pool, target: number): number {
+/**
+ * How many sets the techniques decide that can be taken off at once,
+ * averaged along one clear.
+ */
+function decidedAlongClear(puzzle: Puzzle): number {
   const counts: number[] = [];
-  let pool = start;
-  while (pool.numbers.some((n) => n > 0)) {
-    const decided = decidedFormulas(pool, target);
+  const moves: Move[] = [];
+  while (moves.length < setCount(puzzle)) {
+    const decided = decidedMoves(puzzle, moves, puzzle.target);
     counts.push(decided.length);
-    pool = without(pool, decided[0]);
+    moves.push(decided[0]);
   }
   return mean(counts);
 }
@@ -107,13 +103,13 @@ for (const difficulty of DIFFICULTIES) {
     const pool = fullPool(puzzle);
     let cleared = 0;
     for (let n = 0; n < PLAYOUTS; n += 1) {
-      if (randomPlayClears(pool, puzzle.target, random)) cleared += 1;
+      if (randomPlayClears(puzzle, random)) cleared += 1;
     }
     clears.push(cleared / PLAYOUTS);
-    const opening = measureOpening(pool, puzzle.target);
-    traps.push(opening.traps / opening.formulas);
-    decided.push(opening.decided);
-    along.push(decidedAlongClear(pool, puzzle.target));
+    const first = measureFirstMoves(puzzle, puzzle.target);
+    traps.push(first.traps / first.formulas);
+    decided.push(decidedMoves(puzzle, [], puzzle.target).length);
+    along.push(decidedAlongClear(puzzle));
     if (guessesTarget(pool, puzzle.target)) guessed += 1;
   }
   const percent = (value: number) => `${(value * 100).toFixed(0)}%`;

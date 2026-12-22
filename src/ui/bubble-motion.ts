@@ -108,8 +108,8 @@ export function drawnRadius(body: Body, waiting = false): number {
 export class BubbleMotion {
   readonly bodies = new Map<number, Body>();
   /**
-   * The bubbles that come next, behind the others (the prototype of
-   * src/core/lab/). They stay where they are, and the others pass over them.
+   * The bubbles that come next, behind the others (DESIGN.md chapter 8).
+   * They stay where they are, and the others pass over them.
    */
   readonly waiting = new Map<number, Body>();
   private width = 0;

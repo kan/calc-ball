@@ -11,7 +11,7 @@ import {
   saveCurrentGame,
   seedCodeOf,
 } from "../core/current-game";
-import { CURRENT_GENERATOR_VERSION } from "../core/generator";
+import { currentGeneratorVersion } from "../core/generator";
 import {
   type Hint,
   type HintStage,
@@ -118,6 +118,14 @@ export function usePlay(settings: Ref<Settings>) {
   );
   const remaining = computed(() =>
     puzzle.value ? Play.remaining(puzzle.value, board.value) : [],
+  );
+  /** The bubbles on the board, those that can be chosen. */
+  const open = computed(() =>
+    puzzle.value ? Play.open(puzzle.value, board.value) : [],
+  );
+  /** 控え: those still to come out, the next first; none on most boards. */
+  const queue = computed(() =>
+    puzzle.value ? Play.waiting(puzzle.value, board.value) : [],
   );
   /** The target to show and aim at; undefined shows 「？」. */
   const target = computed(
@@ -287,7 +295,7 @@ export function usePlay(settings: Ref<Settings>) {
   }
 
   function startNew(difficulty: Difficulty): Promise<void> {
-    const version = CURRENT_GENERATOR_VERSION;
+    const version = currentGeneratorVersion(difficulty);
     return begin({ version, difficulty, seed: randomSeed() });
   }
 
@@ -411,6 +419,8 @@ export function usePlay(settings: Ref<Settings>) {
     waiting,
     elapsedSeconds,
     remaining,
+    open,
+    queue,
     target,
     targetHidden,
     stuck,

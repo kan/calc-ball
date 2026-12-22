@@ -93,11 +93,6 @@ function isChecked(event: Event): boolean {
   return (event.target as HTMLInputElement).checked;
 }
 
-/** The board is saved as it is, and comes back on the way back. */
-function openLab(): void {
-  window.location.href = `${window.location.pathname}?lab`;
-}
-
 /** The browser's install prompt, or the steps on iPhone and iPad. */
 function install(): void {
   if (installOffer.value === "steps") {
@@ -180,11 +175,6 @@ async function copySeed(): Promise<void> {
           </button>
           <button type="button" @click="page = 'about'">
             <UiIcon name="about" />このゲームについて
-          </button>
-          <!-- The prototype of longer puzzles (issue #8), until it is
-               decided. -->
-          <button type="button" @click="openLab">
-            <UiIcon name="next" />試作: 長い問題
           </button>
         </nav>
         <!-- Shown only where the play screen is too short for it at its foot
@@ -310,6 +300,11 @@ async function copySeed(): Promise<void> {
           <li>選んだバブルは、もう一度押すと外せます。</li>
           <li>
             組み合わせを間違えると、途中で消せなくなります。元に戻す操作は、何度使っても減点されません。
+          </li>
+          <li>
+            中級では、一部のバブルが控えで待っています。1 組消すごとに、次の 3
+            個が盤面に出ます。次の 3
+            個は盤面に薄く見え、その先は「控え」のボタンで見られます。
           </li>
           <li>
             上級では、目標の数が隠れています。最初に作った式の答えが仮の目標になり、残っている「÷」の個数と大きい数が、本当の目標を推理する手がかりになります。

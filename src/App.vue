@@ -14,7 +14,7 @@ import {
   watch,
 } from "vue";
 import { type DifficultyChoice, pickDifficulty } from "./core/choice";
-import { MAX_TARGET, MIN_TARGET, hidesTarget } from "./core/model";
+import { MAX_TARGET, MIN_TARGET, REFILL_SIZE, hidesTarget } from "./core/model";
 import { type SeedCode } from "./core/seed-code";
 import { rememberTutorial, shouldShowTutorial } from "./core/tutorial";
 import BubbleBoard from "./ui/BubbleBoard.vue";
@@ -24,6 +24,7 @@ import HintPanel from "./ui/HintPanel.vue";
 import MascotFigure from "./ui/MascotFigure.vue";
 import MenuDialog, { type MenuPage } from "./ui/MenuDialog.vue";
 import OtherGamesBar from "./ui/OtherGamesBar.vue";
+import QueueDialog from "./ui/QueueDialog.vue";
 import StuckNotice from "./ui/StuckNotice.vue";
 import UiIcon from "./ui/UiIcon.vue";
 import { browserStorage } from "./ui/browser-storage";
@@ -48,7 +49,7 @@ const play = usePlay(settings);
 const { puzzle, board, formula, loading, cleared, playable } = play;
 
 /** The dialog open over the board, if any; one at a time. */
-const panel = ref<"menu" | "tutorial">();
+const panel = ref<"menu" | "tutorial" | "queue">();
 const menuPage = ref<MenuPage>("top");
 /** Whether the tutorial opened by itself, on the device's first visit. */
 const tutorialFirstVisit = ref(false);
@@ -164,10 +165,17 @@ function releaseClock(): void {
 function suspend(): void {
   resumeOnClose = false;
   play.pause();
+  // The queue is part of the board: READY covers it as well.
+  if (panel.value === "queue") panel.value = undefined;
 }
 
 function onVisibilityChange(): void {
   if (document.visibilityState === "hidden") suspend();
+}
+
+/** The clock runs on: the queue is there to be read (DESIGN.md 9.5). */
+function openQueue(): void {
+  panel.value = "queue";
 }
 
 /** A dialog over the board stops the clock while it is open. */
@@ -229,7 +237,7 @@ function requestRestart(): void {
 
 function onKeydown(event: KeyboardEvent): void {
   // Esc in a dialog closes the dialog only.
-  if (event.key !== "Escape" || !playable.value) return;
+  if (event.key !== "Escape" || !playable.value || panel.value) return;
   if (play.openHint.value) play.closeHint();
   else formula.clear();
 }
@@ -321,17 +329,20 @@ onBeforeUnmount(() => {
         <FormulaBar
           :bubbles="puzzle"
           :remaining="play.remaining.value"
+          :queue="play.queue.value"
           :selection="formula.selection.value"
           :judged="formula.judged.value"
           :target="play.target.value"
           :provisional="play.targetHidden.value"
           :disabled="!playable"
           @choose="formula.choose"
+          @open-queue="openQueue"
         />
         <StuckNotice
           v-if="play.stuck.value && playable && !play.openHint.value"
           :target="play.target.value!"
           :provisional="play.targetHidden.value"
+          :queued="play.queue.value.length > 0"
           @undo="play.undo"
           @restart="play.targetHidden.value ? play.restart() : requestRestart()"
           @reveal="play.reveal"
@@ -340,11 +351,12 @@ onBeforeUnmount(() => {
           <BubbleBoard
             :key="play.attempt.value?.playId"
             :bubbles="puzzle"
-            :remaining="play.remaining.value"
+            :remaining="play.open.value"
+            :queue="play.queue.value"
             :selection="formula.selection.value"
             :focus="play.focus.value"
             :motion="motion"
-            :active="playable"
+            :active="playable && panel === undefined"
             label="バブルの盤面"
             @choose="formula.choose"
           />
@@ -427,6 +439,14 @@ onBeforeUnmount(() => {
           目標は {{ MIN_TARGET }}〜{{ MAX_TARGET }}
           のどれかで、隠れています。最初に作った式の答えが、仮の目標になります。「÷」の個数と大きい数が手がかりです。
         </p>
+        <p
+          v-if="!loading && !play.started.value && puzzle?.refill"
+          class="note"
+        >
+          全部で {{ play.remaining.value.length }} 個。盤面に出るのは
+          {{ puzzle.refill.capacity }} 個で、1 組消すごとに次の
+          {{ REFILL_SIZE }} 個が出てきます。次に出るものは薄く見えます。
+        </p>
         <div class="ready-actions">
           <button
             ref="readyButton"
@@ -457,6 +477,13 @@ onBeforeUnmount(() => {
       @new-puzzle="requestNew"
       @load-seed="loadSeed"
       @tutorial="panel = 'tutorial'"
+    />
+
+    <QueueDialog
+      v-if="panel === 'queue' && puzzle"
+      :bubbles="puzzle"
+      :queue="play.queue.value"
+      @close="closePanel"
     />
 
     <!-- Loaded and built only when opened: most visits never open it. -->

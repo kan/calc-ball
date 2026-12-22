@@ -47,6 +47,17 @@ export function numberColors(
   );
 }
 
+/**
+ * The style of each number bubble of a board, by id. An operator, whose id
+ * is past them, has none: it has a colour of its own.
+ */
+export function bubbleStyles(
+  numbers: readonly number[],
+): readonly (Record<string, string> | undefined)[] {
+  const colors = numberColors(numbers);
+  return numbers.map((number) => ballStyle(colors.get(number)!));
+}
+
 /** The CSS variables `.face` and the confetti are painted with. */
 export function ballStyle({
   background,

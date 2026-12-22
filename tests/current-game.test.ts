@@ -24,7 +24,7 @@ import {
   fullPool,
   remainingBubbles,
 } from "../src/core/rules";
-import { solve } from "../src/core/solver";
+import { solve, solveBoard } from "../src/core/solver";
 import { MemoryStorage, PLAY_ID } from "./helpers";
 
 const puzzle = generatePuzzle("save", "easy");
@@ -122,6 +122,53 @@ describe("the saved game (DATA_CONTRACT.md)", () => {
     const saved = good();
     spoil(saved);
     expect(parseGame(saved)).toBeUndefined();
+  });
+
+  describe("where bubbles wait", () => {
+    const refilled = generatePuzzle("save", "normal", "c2");
+    const moves = solveBoard(refilled, [], refilled.target)!;
+    const taken = moves.slice(0, 9).reduce(takeOff, newBoard());
+    const saved = (board: PlayBoard, finished = false) =>
+      JSON.parse(
+        JSON.stringify(serializeGame(game(board, finished, refilled), 0)),
+      ) as Record<string, any>;
+
+    it("comes back the same", () => {
+      const cleared = moves.reduce(takeOff, newBoard());
+      for (const [board, finished] of [
+        [newBoard(), false],
+        [undo(taken, 4), false],
+        [cleared, true],
+      ] as const) {
+        const before = game(board, finished, refilled);
+        expect(roundTrip(before)).toEqual(before);
+      }
+    });
+
+    it.each<[string, (saved: Record<string, any>) => void]>([
+      ["no order", (s) => delete s.puzzle.refill],
+      ["a short order", (s) => s.puzzle.refill.order.pop()],
+      ["another capacity", (s) => (s.puzzle.refill.capacity = 27)],
+      ["a set taken off before it was out", (s) => s.moves.reverse()],
+      [
+        "the version that has every bubble out",
+        (s) => {
+          s.puzzle.generatorVersion = "c1";
+          s.puzzle.seedCode = "CALC:c1:normal:save";
+        },
+      ],
+    ])("refuses %s", (_, spoil) => {
+      const value = saved(taken);
+      expect(parseGame(value)).toBeDefined();
+      spoil(value);
+      expect(parseGame(value)).toBeUndefined();
+    });
+  });
+
+  it("still reads a 中級 board saved before bubbles waited", () => {
+    const old = game(newBoard(), false, generatePuzzle("save", "normal", "c1"));
+    expect(serializeGame(old, 0).puzzle).not.toHaveProperty("refill");
+    expect(roundTrip(old)).toEqual(old);
   });
 
   it("refuses a hidden target whose provisional one is missing", () => {

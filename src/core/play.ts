@@ -4,13 +4,13 @@
  */
 import { type BubbleId, type Move, type Puzzle, hidesTarget } from "./model";
 import {
-  type Pool,
-  formulasFor,
   moveAnswer,
-  poolOf,
+  openBubbles,
+  openMoves,
   remainingBubbles,
+  waitingBubbles,
 } from "./rules";
-import { isClearable } from "./solver";
+import { isBoardClearable } from "./solver";
 
 export interface PlayBoard {
   /** 答えを見る was used: from then on the true target is shown. */
@@ -71,25 +71,35 @@ export function judge(puzzle: Puzzle, board: PlayBoard, move: Move): Judgement {
   return { matches, answer };
 }
 
+/** Every bubble not yet taken off, on the board or waiting. */
 export function remaining(puzzle: Puzzle, board: PlayBoard): BubbleId[] {
   return remainingBubbles(puzzle, board.moves);
 }
 
-export function remainingPool(puzzle: Puzzle, board: PlayBoard): Pool {
-  return poolOf(puzzle, remaining(puzzle, board));
+/** The bubbles that can be chosen now. */
+export function open(puzzle: Puzzle, board: PlayBoard): BubbleId[] {
+  return openBubbles(puzzle, board.moves);
+}
+
+/** 控え: the bubbles still to come out, the next first (DESIGN.md 3.1). */
+export function waiting(puzzle: Puzzle, board: PlayBoard): readonly BubbleId[] {
+  return waitingBubbles(puzzle, board.moves.length);
 }
 
 export function isCleared(puzzle: Puzzle, board: PlayBoard): boolean {
   return board.moves.length * 2 === puzzle.numbers.length;
 }
 
-/** stuck: no formula left makes the target (DESIGN.md 6.1). */
+/**
+ * stuck: no formula on the board makes the target (DESIGN.md 6.1). Waiting
+ * bubbles do not count: they come out only for a set taken off.
+ */
 export function isStuck(puzzle: Puzzle, board: PlayBoard): boolean {
   const target = aimedTarget(puzzle, board);
   return (
     target !== undefined &&
     !isCleared(puzzle, board) &&
-    formulasFor(remainingPool(puzzle, board), target).length === 0
+    openMoves(puzzle, board.moves, target).length === 0
   );
 }
 
@@ -99,9 +109,7 @@ export function isStuck(puzzle: Puzzle, board: PlayBoard): boolean {
  */
 export function isDead(puzzle: Puzzle, board: PlayBoard): boolean {
   const target = aimedTarget(puzzle, board);
-  return (
-    target !== undefined && !isClearable(remainingPool(puzzle, board), target)
-  );
+  return target !== undefined && !isBoardClearable(puzzle, board.moves, target);
 }
 
 // --- changes ----------------------------------------------------------------

@@ -40,10 +40,29 @@ export interface Puzzle {
   /** Ascending; its length is twice the number of sets. */
   readonly numbers: readonly number[];
   readonly operators: OperatorCounts;
+  /** Absent where every bubble is on the board from the start. */
+  readonly refill?: Refill;
+}
+
+/** How many bubbles come out of the queue for each set taken off. */
+export const REFILL_SIZE = 3;
+
+/** 補充 (DESIGN.md 3.1): the board holds some bubbles, and the rest wait. */
+export interface Refill {
+  /** How many bubbles start on the board. */
+  readonly capacity: number;
+  /**
+   * Every bubble in the order it comes out; the first `capacity` start on
+   * the board. Equal bubbles come in id order, so a board has one form.
+   */
+  readonly order: readonly BubbleId[];
 }
 
 /** The part of a puzzle that says what each bubble is. */
 export type BubbleSet = Pick<Puzzle, "numbers" | "operators">;
+
+/** The bubbles, and when each comes out. */
+export type RefillingSet = Pick<Puzzle, "numbers" | "operators" | "refill">;
 
 /**
  * A bubble's number: 0 to 2n−1 is the index in `numbers`; the operators
@@ -71,6 +90,16 @@ export function operatorOf(bubbles: BubbleSet, id: BubbleId): Operator {
     rest -= count;
   }
   throw new Error(`Bubble ${id} is not an operator.`);
+}
+
+/** What a bubble says: equal ones are interchangeable. */
+export function bubbleValue(
+  bubbles: BubbleSet,
+  id: BubbleId,
+): number | Operator {
+  return isNumberBubble(bubbles, id)
+    ? bubbles.numbers[id]
+    : operatorOf(bubbles, id);
 }
 
 /** A set taken off the board: `[larger number, operator, smaller number]`. */
@@ -109,4 +138,31 @@ export function hasValidBubbles(value: {
     operators.every((n) => isInteger(n, 0, MAX_SETS)) &&
     operators.reduce((sum, n) => sum + n, 0) === numbers.length / 2
   );
+}
+
+/** Whether the value could be the refill of the board: shape only. */
+export function isValidRefill(
+  bubbles: BubbleSet,
+  value: unknown,
+): value is Refill {
+  if (typeof value !== "object" || value === null) return false;
+  const { capacity, order } = value as Partial<Record<keyof Refill, unknown>>;
+  const total = bubbleCount(bubbles);
+  if (
+    !isInteger(capacity, REFILL_SIZE, total - REFILL_SIZE) ||
+    capacity % REFILL_SIZE !== 0 ||
+    !Array.isArray(order) ||
+    order.length !== total ||
+    !order.every((id) => isInteger(id, 0, total - 1)) ||
+    new Set(order).size !== total
+  ) {
+    return false;
+  }
+  const latest = new Map<number | Operator, BubbleId>();
+  return order.every((id: BubbleId) => {
+    const value = bubbleValue(bubbles, id);
+    const inIdOrder = (latest.get(value) ?? -1) < id;
+    latest.set(value, id);
+    return inIdOrder;
+  });
 }

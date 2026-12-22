@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { C1_SET_COUNTS, measureOpening } from "../src/core/generator-c1";
+import { measureOpening } from "../src/core/generator-c1";
+import { measureFirstMoves } from "../src/core/generator-c2";
 import {
-  CURRENT_GENERATOR_VERSION,
+  boardShapeOf,
+  currentGeneratorVersion,
   generatePuzzle,
-  isSupportedGeneratorVersion,
+  isSupportedGenerator,
 } from "../src/core/generator";
 import {
   DIFFICULTIES,
@@ -16,7 +18,10 @@ import {
 import { canonicalPuzzleDefinition } from "../src/core/puzzle-identity";
 import { fullPool } from "../src/core/rules";
 import { clearableTargets } from "../src/core/solver";
-import { solvableByTechniques } from "../src/core/techniques";
+import {
+  boardSolvableByTechniques,
+  solvableByTechniques,
+} from "../src/core/techniques";
 
 const boards = (difficulty: Puzzle["difficulty"], count: number) =>
   Array.from({ length: count }, (_, i) =>
@@ -27,10 +32,13 @@ describe.each(DIFFICULTIES)("%s boards", (difficulty) => {
   const made = boards(difficulty, 150);
 
   it("are in range, with the difficulty's number of sets", () => {
+    const version = currentGeneratorVersion(difficulty);
+    const { sets, capacity } = boardShapeOf(version, difficulty);
     for (const puzzle of made) {
       expect(hasValidBubbles(puzzle)).toBe(true);
-      expect(puzzle.numbers).toHaveLength(C1_SET_COUNTS[difficulty] * 2);
+      expect(puzzle.numbers).toHaveLength(sets * 2);
       expect(Math.min(...puzzle.operators)).toBeGreaterThan(0);
+      expect(puzzle.refill?.capacity).toBe(capacity);
     }
   });
 
@@ -43,6 +51,7 @@ describe.each(DIFFICULTIES)("%s boards", (difficulty) => {
   it("are solved by the techniques alone", () => {
     for (const puzzle of made) {
       expect(solvableByTechniques(fullPool(puzzle), puzzle.target)).toBe(true);
+      expect(boardSolvableByTechniques(puzzle, puzzle.target)).toBe(true);
     }
   });
 
@@ -65,7 +74,11 @@ describe.each(DIFFICULTIES)("%s boards", (difficulty) => {
 
 it("makes easy boards with few traps, and the others with many", () => {
   for (const puzzle of DIFFICULTIES.flatMap((d) => boards(d, 100))) {
-    const { traps, formulas } = measureOpening(fullPool(puzzle), puzzle.target);
+    const { traps, formulas } = measureFirstMoves(puzzle, puzzle.target);
+    if (!puzzle.refill) {
+      const opening = measureOpening(fullPool(puzzle), puzzle.target);
+      expect(opening).toMatchObject({ traps, formulas });
+    }
     if (puzzle.difficulty === "easy") {
       expect(traps / formulas).toBeLessThanOrEqual(0.15);
     } else {
@@ -110,9 +123,27 @@ it("keeps the boards of c1 frozen", () => {
   );
 });
 
-it("knows its versions", () => {
-  expect(isSupportedGeneratorVersion(CURRENT_GENERATOR_VERSION)).toBe(true);
-  expect(isSupportedGeneratorVersion("c9")).toBe(false);
-  expect(isSupportedGeneratorVersion("toString")).toBe(false);
+/** The same promise for c2, which makes 中級 only. */
+it("keeps the boards of c2 frozen", () => {
+  const hash = createHash("sha256");
+  for (let i = 0; i < 100; i += 1) {
+    const puzzle = generatePuzzle(`frozen-${i}`, "normal", "c2");
+    hash.update(canonicalPuzzleDefinition(puzzle));
+  }
+  expect(hash.digest("hex")).toMatchInlineSnapshot(
+    `"0df82abe5de2784bcfc9e340fba338426d50712bf0ed204443b5b9af23320057"`,
+  );
+});
+
+it("knows its versions, and what each makes", () => {
+  for (const difficulty of DIFFICULTIES) {
+    const version = currentGeneratorVersion(difficulty);
+    expect(isSupportedGenerator(version, difficulty)).toBe(true);
+    expect(isSupportedGenerator("c1", difficulty)).toBe(true);
+  }
+  expect(isSupportedGenerator("c2", "easy")).toBe(false);
+  expect(isSupportedGenerator("c9", "easy")).toBe(false);
+  expect(isSupportedGenerator("toString", "easy")).toBe(false);
   expect(() => generatePuzzle("x", "easy", "c9")).toThrow();
+  expect(() => generatePuzzle("x", "hard", "c2")).toThrow();
 });

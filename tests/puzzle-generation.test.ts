@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { generatePuzzle } from "../src/core/generator";
-import { CURRENT_GENERATOR_VERSION as GENERATOR_VERSION } from "../src/core/generator";
+import { currentGeneratorVersion, generatePuzzle } from "../src/core/generator";
 import {
   PuzzleGenerator,
   REPLY_TIMEOUT_MS,
@@ -10,6 +9,8 @@ import {
   type GenerationResponse,
 } from "../src/ui/puzzle-generation";
 import { parseSeedCode } from "../src/core/seed-code";
+
+const GENERATOR_VERSION = currentGeneratorVersion("easy");
 
 describe("random seeds", () => {
   it("uses only the easy-to-read letters and makes a valid seed code", () => {

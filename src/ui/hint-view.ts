@@ -15,12 +15,13 @@ export function hintText(
 ): string {
   switch (hint.kind) {
     case "technique": {
-      const { technique, formula } = hint;
+      const { technique, formula, queued } = hint;
+      const counted = queued ? "控えも含めて " : "";
       const result = written(formula, target!);
       if (technique.id === "ONLY_OPERATOR") {
         return stage === 1
           ? `「${technique.operator}」に注目してください。${target} を作れる組はいくつありますか？`
-          : `「${technique.operator}」で ${target} を作れるのは ${formula.large} と ${formula.small} だけです。${result}`;
+          : `「${technique.operator}」で ${target} を作れるのは、${counted}${formula.large} と ${formula.small} だけです。${result}`;
       }
       const { number, largeNumber } = technique;
       if (stage === 1) {
@@ -33,11 +34,11 @@ export function hintText(
       const reason = largeNumber
         ? "目標より大きい数は、足し算とかけ算に使えません。"
         : "";
-      return `${reason}${number} の相手は ${partner} だけです。${result}`;
+      return `${reason}${number} の相手は${queued ? "、" : " "}${counted}${partner} だけです。${result}`;
     }
     case "solver":
       return stage === 1
-        ? `定石だけで決まる組はありません。${hint.formula.large} に注目してください。`
+        ? `${hint.queued ? "定石で決まり、いま消せる組はありません" : "定石だけで決まる組はありません"}。${hint.formula.large} に注目してください。`
         : `定石では決まらないので、全部消せる手順を調べました。その中の 1 組です。${written(hint.formula, target!)}`;
     case "dead":
       if (stage === 1) {

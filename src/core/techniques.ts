@@ -4,8 +4,24 @@
  * every bubble is used by some set, so a bubble with a single use must be
  * used that way, and taking that set off first cannot spoil the rest.
  */
-import { MAX_NUMBER, OPERATORS, type Operator } from "./model";
-import { type Formula, type Pool, formulasFor, without } from "./rules";
+import {
+  MAX_NUMBER,
+  type Move,
+  OPERATORS,
+  type Operator,
+  type RefillingSet,
+  setCount,
+} from "./model";
+import {
+  type Formula,
+  type Pool,
+  bubblesFor,
+  formulasFor,
+  openBubbles,
+  poolOf,
+  remainingBubbles,
+  without,
+} from "./rules";
 
 export type TechniqueStep =
   /** 相手が 1 つ: `number` makes the target in one way only. */
@@ -110,4 +126,37 @@ export function solvableByTechniques(
     rest = without(rest, step.formula);
   }
   return rest.operators.every((count) => count === 0);
+}
+
+/**
+ * The sets the techniques decide that can be taken off now (DESIGN.md
+ * chapter 10): decided by all that is left, the queue included, and wholly
+ * on the board.
+ */
+export function decidedMoves(
+  board: RefillingSet,
+  moves: readonly Move[],
+  target: number,
+  techniques?: readonly TechniqueId[],
+): Move[] {
+  const open = openBubbles(board, moves);
+  const pool = poolOf(board, remainingBubbles(board, moves));
+  return decidedFormulas(pool, target, techniques)
+    .map((formula) => bubblesFor(board, open, formula))
+    .filter((move) => move !== undefined);
+}
+
+/** solvableByTechniques in the order the bubbles come out (DESIGN.md 14.1). */
+export function boardSolvableByTechniques(
+  board: RefillingSet,
+  target: number,
+  techniques?: readonly TechniqueId[],
+): boolean {
+  const moves: Move[] = [];
+  while (moves.length < setCount(board)) {
+    const [move] = decidedMoves(board, moves, target, techniques);
+    if (!move) return false;
+    moves.push(move);
+  }
+  return true;
 }

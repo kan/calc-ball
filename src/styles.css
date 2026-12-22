@@ -339,6 +339,25 @@ button.plain,
 
 .left-count {
   font-weight: 700;
+  white-space: nowrap;
+}
+
+/* The row stays as low as without it; the reach is widened below. */
+.queue-button {
+  position: relative;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: var(--text-small);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.queue-button::after {
+  position: absolute;
+  inset: -8px -4px;
+  content: "";
 }
 
 .range-note {
@@ -351,6 +370,11 @@ button.plain,
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Beside the queue's button, all of it still fits one line at 320px. */
+.queue-button ~ .operators-left {
+  gap: clamp(3px, 12vw - 34px, 10px);
 }
 
 .operators-left li {
@@ -503,9 +527,8 @@ button.plain,
   outline-offset: 5px;
 }
 
-/* Coming out next (the prototype of src/core/lab/): flat, pale and dashed,
- * behind the bubbles that can be chosen. The number stays dark enough to
- * read. */
+/* Coming out next (DESIGN.md 9.1): flat, pale and dashed, behind the bubbles
+ * that can be chosen. The number stays dark enough to read. */
 .bubble.waiting,
 .bubble.waiting.operator {
   z-index: 0;
@@ -973,6 +996,45 @@ dialog::backdrop {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.queue-dialog {
+  width: min(100% - 24px, 320px);
+}
+
+.queue-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.queue-list li {
+  display: grid;
+  grid-template-columns: 2em repeat(3, 36px);
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding-top: 4px;
+}
+
+.queue-list li + li {
+  border-top: 1px solid var(--color-rule);
+}
+
+.queue-turn {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Ten rows fit a small phone without scrolling. */
+.queue-ball {
+  --size: 36px;
+  display: block;
+  width: var(--size);
+  height: var(--size);
 }
 
 .menu-list,

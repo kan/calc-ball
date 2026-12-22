@@ -19,10 +19,11 @@ import {
 } from "vue";
 import {
   type BubbleId,
-  type BubbleSet,
+  REFILL_SIZE,
+  type RefillingSet,
   isNumberBubble,
-  setCount,
 } from "../core/model";
+import { openBubbles } from "../core/rules";
 import { type Selection, isSelected } from "../core/selection";
 import { type MotionLevel } from "../core/settings";
 import {
@@ -33,12 +34,12 @@ import {
   drawnRadius,
 } from "./bubble-motion";
 import { bubbleName, bubbleText } from "./labels";
-import { ballStyle, numberColors } from "./number-colors";
+import { bubbleStyles } from "./number-colors";
 import { prefersReducedMotion } from "./reduced-motion";
 import { TapGesture } from "./tap-gesture";
 
 const props = defineProps<{
-  bubbles: BubbleSet;
+  bubbles: RefillingSet;
   /** The bubbles still on the board. */
   remaining: readonly BubbleId[];
   selection: Selection;
@@ -49,15 +50,11 @@ const props = defineProps<{
   active: boolean;
   label: string;
   /**
-   * How many bubbles the board is sized for, when it is not every bubble of
-   * the puzzle (the prototype of src/core/lab/).
+   * 控え: the bubbles still to come out, the next first. The next ones show
+   * pale behind the others. They cannot be chosen; the page names them for
+   * a reader.
    */
-  counts?: { readonly numbers: number; readonly operators: number };
-  /**
-   * The bubbles that come out next (the same prototype), shown pale behind
-   * the others. They cannot be chosen; the page names them for a reader.
-   */
-  waiting?: readonly BubbleId[];
+  queue?: readonly BubbleId[];
 }>();
 
 const emit = defineEmits<{ choose: [id: BubbleId] }>();
@@ -69,12 +66,15 @@ const elements = new Map<BubbleId, HTMLElement>();
 const waitingElements = new Map<BubbleId, HTMLElement>();
 /** The bubbles that were waiting before they came to the front. */
 const arrived = shallowRef<ReadonlySet<BubbleId>>(new Set());
-const motion = new BubbleMotion(
-  props.counts ?? {
-    numbers: props.bubbles.numbers.length,
-    operators: setCount(props.bubbles),
-  },
-);
+/** Sized for the bubbles that start on the board. */
+const starting = openBubbles(props.bubbles, []);
+const startingNumbers = starting.filter((id) =>
+  isNumberBubble(props.bubbles, id),
+).length;
+const motion = new BubbleMotion({
+  numbers: startingNumbers,
+  operators: starting.length - startingNumbers,
+});
 const gesture = new TapGesture();
 /** The bubble under the finger. */
 const pressed = ref<BubbleId>();
@@ -104,20 +104,21 @@ const shown = computed(() =>
   })),
 );
 
+/** The ones the next set brings out. */
+const coming = computed(() => (props.queue ?? []).slice(0, REFILL_SIZE));
+
 const behind = computed(() =>
-  (props.waiting ?? []).map((id) => ({
+  coming.value.map((id) => ({
     id,
     text: bubbleText(props.bubbles, id),
     color: colorOf(id),
   })),
 );
 
-const colors = computed(() => numberColors(props.bubbles.numbers));
+const colors = computed(() => bubbleStyles(props.bubbles.numbers));
 
-/** The colour of a number; undefined for an operator, which has its own. */
 function colorOf(id: BubbleId): Record<string, string> | undefined {
-  const color = colors.value.get(props.bubbles.numbers[id]);
-  return color && ballStyle(color);
+  return colors.value[id];
 }
 
 function setElement(id: BubbleId, element: unknown): void {
@@ -162,7 +163,7 @@ function arrange(still = isStill()): void {
     id,
     operator: !isNumberBubble(props.bubbles, id),
   });
-  motion.show(props.remaining.map(shownOf), props.waiting?.map(shownOf), still);
+  motion.show(props.remaining.map(shownOf), coming.value.map(shownOf), still);
   draw();
   drawWaiting();
 }
@@ -229,8 +230,8 @@ watch(
     const focusedWent = gone.some(
       (id) => elements.get(id) === document.activeElement,
     );
-    // One that goes back to waiting (undo) did not burst.
-    const burstable = gone.filter((id) => !props.waiting?.includes(id));
+    // One that goes back to the queue (undo) did not burst.
+    const burstable = gone.filter((id) => !props.queue?.includes(id));
     if (burstable.length > 0 && placed.value && !prefersReducedMotion()) {
       burst(burstable);
     }
@@ -328,7 +329,7 @@ function onClick(id: BubbleId): void {
 function onFocusIn(event: FocusEvent): void {
   keyboardHeld = (event.target as HTMLElement).matches(":focus-visible");
   // The drift stops here, so nothing may be left covering a waiting bubble.
-  if (keyboardHeld && placed.value && props.waiting) arrange();
+  if (keyboardHeld && placed.value && coming.value.length > 0) arrange();
 }
 
 onMounted(() => {

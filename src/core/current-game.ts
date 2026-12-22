@@ -4,8 +4,14 @@
  * and speeds are not saved.
  */
 import { type Attempt, isCount, parseAttempt } from "./attempt";
-import { setCountOf } from "./generator";
-import { type Move, type Puzzle, hidesTarget, setCount } from "./model";
+import { boardShapeOf } from "./generator";
+import {
+  type Move,
+  type Puzzle,
+  type Refill,
+  hidesTarget,
+  setCount,
+} from "./model";
 import { type PlayBoard, isCleared, provisionalTarget } from "./play";
 import { type PlayTimer, pauseTimer } from "./play-timer";
 import { isFairBoard } from "./puzzle-identity";
@@ -32,6 +38,8 @@ interface SavedGame extends Attempt {
     readonly target: number;
     readonly numbers: readonly number[];
     readonly operators: readonly number[];
+    /** Only for a board with a queue; others are saved as before it came. */
+    readonly refill?: Refill;
   };
   readonly provisionalTarget: number | null;
   readonly revealed: boolean;
@@ -64,6 +72,7 @@ export function serializeGame(game: CurrentGame, now: number): SavedGame {
       target: puzzle.target,
       numbers: puzzle.numbers,
       operators: puzzle.operators,
+      ...(puzzle.refill && { refill: puzzle.refill }),
     },
     provisionalTarget: provisionalTarget(puzzle, board) ?? null,
     revealed: board.revealed,
@@ -79,14 +88,12 @@ export function serializeGame(game: CurrentGame, now: number): SavedGame {
 function parsePuzzle(value: unknown): Puzzle | undefined {
   if (!isRecord(value)) return undefined;
   const code = parseSavedSeedCode(value);
-  if (
-    !code ||
-    !isFairBoard(value) ||
-    setCount(value) !== setCountOf(code.version, code.difficulty)
-  ) {
+  if (!code || !isFairBoard(value)) return undefined;
+  const { target, numbers, operators, refill } = value;
+  const shape = boardShapeOf(code.version, code.difficulty);
+  if (setCount(value) !== shape.sets || refill?.capacity !== shape.capacity) {
     return undefined;
   }
-  const { target, numbers, operators } = value;
   return {
     generatorVersion: code.version,
     difficulty: code.difficulty,
@@ -94,6 +101,7 @@ function parsePuzzle(value: unknown): Puzzle | undefined {
     target,
     numbers,
     operators,
+    ...(refill && { refill }),
   };
 }
 

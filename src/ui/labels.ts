@@ -1,5 +1,5 @@
 import { type DifficultyChoice } from "../core/choice";
-import { CURRENT_GENERATOR_VERSION, setCountOf } from "../core/generator";
+import { boardShapeOf, currentGeneratorVersion } from "../core/generator";
 import {
   type BubbleId,
   type BubbleSet,
@@ -21,8 +21,12 @@ export const DIFFICULTY_CHOICE_LABELS: Readonly<
   Record<DifficultyChoice, string>
 > = { ...DIFFICULTY_LABELS, random: "ランダム" };
 
-const sizeOf = (difficulty: Difficulty) =>
-  `${setCountOf(CURRENT_GENERATOR_VERSION, difficulty) * 3} 個`;
+function sizeOf(difficulty: Difficulty): string {
+  const version = currentGeneratorVersion(difficulty);
+  const { sets, capacity } = boardShapeOf(version, difficulty);
+  const total = `${sets * 3} 個`;
+  return capacity ? `${total}（盤面に最大 ${capacity} 個）` : total;
+}
 
 export const DIFFICULTY_CHOICE_NOTES: Readonly<
   Record<DifficultyChoice, string>

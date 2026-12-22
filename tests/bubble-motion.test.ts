@@ -102,7 +102,7 @@ describe("the bubbles' places", () => {
   });
 });
 
-describe("the bubbles waiting behind (the prototype of src/core/lab/)", () => {
+describe("the bubbles waiting behind (DESIGN.md chapter 8)", () => {
   const bubble = (id: number) => ({ id, operator: id % 3 === 2 });
   const range = (from: number, to: number) =>
     Array.from({ length: to - from }, (_, i) => bubble(from + i));

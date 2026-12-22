@@ -1,4 +1,4 @@
-import { type Ref, nextTick, watch } from "vue";
+import { type Ref, nextTick, onBeforeUnmount, watch } from "vue";
 
 /**
  * A native modal <dialog> driven by an `open` prop: shown with showModal
@@ -25,6 +25,10 @@ export function useModalDialog(
     },
     { immediate: true },
   );
+
+  // One taken off the page while open (v-if) would not give the focus back to
+  // what opened it.
+  onBeforeUnmount(() => dialog.value?.close());
 
   function onCancel(event: Event): void {
     event.preventDefault();
