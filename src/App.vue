@@ -14,7 +14,8 @@ import {
   watch,
 } from "vue";
 import { type DifficultyChoice, pickDifficulty } from "./core/choice";
-import { MAX_TARGET, MIN_TARGET, REFILL_SIZE, hidesTarget } from "./core/model";
+import { boardShapeOf } from "./core/generator";
+import { REFILL_SIZE, hidesTarget } from "./core/model";
 import { type SeedCode } from "./core/seed-code";
 import { rememberTutorial, shouldShowTutorial } from "./core/tutorial";
 import BubbleBoard from "./ui/BubbleBoard.vue";
@@ -59,6 +60,13 @@ const playArea = ref<HTMLElement>();
 const boardTitle = computed(() =>
   puzzle.value ? DIFFICULTY_LABELS[puzzle.value.difficulty] : "",
 );
+
+/** Where the target lies, while it is still to be worked out. */
+const hiddenTargets = computed(() => {
+  if (!puzzle.value || play.target.value !== undefined) return undefined;
+  const { generatorVersion, difficulty } = puzzle.value;
+  return boardShapeOf(generatorVersion, difficulty).targets;
+});
 
 /** While the target is still to be worked out, the bubbles keep still. */
 const motion = computed(() =>
@@ -333,6 +341,7 @@ onBeforeUnmount(() => {
           :selection="formula.selection.value"
           :judged="formula.judged.value"
           :target="play.target.value"
+          :targets="hiddenTargets"
           :provisional="play.targetHidden.value"
           :disabled="!playable"
           @choose="formula.choose"
@@ -435,9 +444,9 @@ onBeforeUnmount(() => {
           </template>
           <template v-else>{{ boardTitle }}</template>
         </p>
-        <p v-if="!loading && play.target.value === undefined" class="note">
-          目標は {{ MIN_TARGET }}〜{{ MAX_TARGET }}
-          のどれかで、隠れています。最初に作った式の答えが、仮の目標になります。「÷」の個数と大きい数が手がかりです。
+        <p v-if="!loading && hiddenTargets" class="note">
+          目標は {{ hiddenTargets.min }}〜{{ hiddenTargets.max }}
+          のどれかで、隠れています。最初に作った式の答えが、仮の目標になります。残っている演算子の個数と、同じ答えになる組の多さが手がかりです。
         </p>
         <p
           v-if="!loading && !play.started.value && puzzle?.refill"

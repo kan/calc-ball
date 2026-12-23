@@ -18,7 +18,7 @@ import {
   bubbleValue,
 } from "./model";
 import { type RandomSource, createWideSeededRandom, shuffled } from "./random";
-import { fullPool, openMoves } from "./rules";
+import { type Formula, fullPool, openMoves } from "./rules";
 import { clearableTargets, isBoardClearable, takeInTurn } from "./solver";
 import { type TechniqueId, boardSolvableByTechniques } from "./techniques";
 
@@ -36,6 +36,19 @@ export interface RefillingKind {
 export const C2_KINDS: Readonly<Record<"easy" | "normal", RefillingKind>> = {
   easy: { sets: 12, capacity: 24, minTrapPercent: 0, maxTrapPercent: 15 },
   normal: { sets: 18, capacity: 24, minTrapPercent: 25, maxTrapPercent: 100 },
+};
+
+/** How the target and the sets are drawn; as in c1 unless given. */
+export interface SetDrawing {
+  target(random: RandomSource): number;
+  operators(count: number, target: number, random: RandomSource): Operator[];
+  formula(target: number, operator: Operator, random: RandomSource): Formula;
+}
+
+const C1_DRAWING: SetDrawing = {
+  target: drawTarget,
+  operators: drawOperators,
+  formula: drawFormula,
 };
 
 /** Tries are counted, never timed, so a seed always gives the same board. */
@@ -101,10 +114,11 @@ function drawCandidate(
   { sets: count, capacity }: RefillingKind,
   target: number,
   random: RandomSource,
+  drawing: SetDrawing,
 ): Candidate {
-  const formulas = drawOperators(count, target, random).map((operator) =>
-    drawFormula(target, operator, random),
-  );
+  const formulas = drawing
+    .operators(count, target, random)
+    .map((operator) => drawing.formula(target, operator, random));
   const bubbles = {
     numbers: formulas
       .flatMap(({ large, small }) => [large, small])
@@ -169,12 +183,15 @@ export function generateRefilling(
   difficulty: Difficulty,
   kind: RefillingKind,
   seed: string,
+  drawing: SetDrawing = C1_DRAWING,
 ): Puzzle {
   const name = `${generatorVersion}:${difficulty}`;
-  const target = drawTarget(createWideSeededRandom(`${name}:target:${seed}`));
+  const target = drawing.target(
+    createWideSeededRandom(`${name}:target:${seed}`),
+  );
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const random = createWideSeededRandom(`${name}:${attempt}:${seed}`);
-    const candidate = drawCandidate(kind, target, random);
+    const candidate = drawCandidate(kind, target, random, drawing);
     if (!isSound(kind, candidate)) continue;
     return { generatorVersion, difficulty, seed, ...candidate };
   }

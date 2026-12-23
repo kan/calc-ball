@@ -25,8 +25,14 @@ export function hidesTarget(difficulty: Difficulty): boolean {
 
 export const MIN_NUMBER = 1;
 export const MAX_NUMBER = 60;
+/** Of any board; each version of the generator has its own TargetRange. */
 export const MIN_TARGET = 6;
-export const MAX_TARGET = 15;
+export const MAX_TARGET = 20;
+
+export interface TargetRange {
+  readonly min: number;
+  readonly max: number;
+}
 
 /** How many of each operator, in the order of OPERATORS. */
 export type OperatorCounts = readonly [number, number, number, number];

@@ -14,6 +14,7 @@ import {
   startPlay,
   summarize,
 } from "../src/core/results";
+import { currentGeneratorVersion } from "../src/core/generator";
 import { MemoryStorage } from "./helpers";
 
 const id = (n: number) =>
@@ -55,7 +56,11 @@ describe("the history", () => {
     let history = cleared(emptyHistory(id(0)), 1, 60);
     history = cleared(history, 2, 40);
     history = startPlay(history, played, newAttempt(id(3), 3));
-    const hard = { ...played, difficulty: "hard" } as const;
+    const hard = {
+      ...played,
+      generatorVersion: currentGeneratorVersion("hard"),
+      difficulty: "hard",
+    } as const;
     history = cleared(history, 4, 20, hard, true);
     history = cleared(history, 5, 90, hard);
 

@@ -1,18 +1,17 @@
 /** The words of the hints (DESIGN.md chapter 11). */
 import { type Hint, type HintStage, lastStage } from "../core/hint";
 import { type Formula } from "../core/rules";
-import { MAX_TARGET, MIN_TARGET } from "../core/model";
 
 function written({ large, operator, small }: Formula, target: number): string {
   return `${large} ${operator} ${small} = ${target}`;
 }
 
-/** Which of the `count` largest numbers are lit; some may still wait. */
-function largestShown(count: number, lit: number): string {
-  if (lit === count) return `大きいほうから ${count} 個の数を光らせました。`;
+/** How many of the numbers to look at are lit; some may still wait. */
+function numbersShown(which: string, count: number, lit: number): string {
+  if (lit === count) return `${which}を光らせました。`;
   return lit === 0
-    ? `大きいほうから ${count} 個の数は、どれもまだ控えにあります。「控え」で見られます。`
-    : `控えも含めて大きいほうから ${count} 個のうち、盤面にある ${lit} 個を光らせました。残りは「控え」で見られます。`;
+    ? `${which}は、どれもまだ控えにあります。「控え」で見られます。`
+    : `${which}のうち、盤面にある ${lit} 個を光らせました。残りは「控え」で見られます。`;
 }
 
 /** `target` is the one aimed at, if it is decided. */
@@ -56,10 +55,28 @@ export function hintText(
         ? `仮の目標 ${target} では、どう消しても全部は消せません。最初まで戻して、答えを推理し直しましょう。`
         : `${hint.undoCount} 組戻すと、全部消せる盤面になります。`;
     case "deduce": {
-      const { count, queued } = hint;
-      return stage === 1
-        ? `答えは ${MIN_TARGET}〜${MAX_TARGET} です。「÷」は${queued ? "、控えも含めて" : ""} ${count} 個あります。「÷」の組の大きい数は、答えの 2〜4 倍です。`
-        : `${largestShown(count, hint.largest.length)}2、3、4 で割って ${MIN_TARGET}〜${MAX_TARGET} になる答えのうち、多くの数に共通するものが有力です。`;
+      const { operator, count, numberCount, queued } = hint;
+      const range = `${hint.targets.min}〜${hint.targets.max}`;
+      const adds = operator === "+";
+      if (stage === 1) {
+        return `答えは ${range} です。「${operator}」は${queued ? "、控えも含めて" : ""} ${count} 個あります。${
+          adds
+            ? "「+」の組の数は、どちらも答えより小さくなります。"
+            : "「÷」の組の大きい数は、答えの 2〜4 倍です。"
+        }`;
+      }
+      const shown = numbersShown(
+        adds
+          ? `${hint.targets.max} より小さい ${numberCount} 個の数`
+          : `大きいほうから ${numberCount} 個の数`,
+        numberCount,
+        hint.numbers.length,
+      );
+      return `${shown}${
+        adds
+          ? `足すと同じ答えになる組を、${range} の中でいちばん多く作れる数が有力です。`
+          : `2、3、4 で割って ${range} になる答えのうち、多くの数に共通するものが有力です。`
+      }`;
     }
   }
 }

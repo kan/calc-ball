@@ -3,10 +3,12 @@
  * that would leave a dead board. The words are the screen's
  * (src/ui/hint-view.ts).
  */
+import { boardShapeOf } from "./generator";
 import {
   type BubbleId,
   type Move,
   type Puzzle,
+  type TargetRange,
   isNumberBubble,
   operatorOf,
 } from "./model";
@@ -61,12 +63,20 @@ export type Hint =
    */
   | {
       readonly kind: "deduce";
-      /** How many divisions there are, the waiting ones too. */
+      /** The one to deduce from: what tells the most on boards so made. */
+      readonly operator: "+" | "÷";
+      /** How many of it there are, the waiting ones too. */
       readonly count: number;
       /** Those of them on the board. */
-      readonly divisions: readonly BubbleId[];
-      /** As many of the largest numbers as `count`, those on the board. */
-      readonly largest: readonly BubbleId[];
+      readonly operators: readonly BubbleId[];
+      /**
+       * Of the numbers to look at, those on the board: the largest for ÷,
+       * one for each, and for + all that some target could be the sum of.
+       */
+      readonly numbers: readonly BubbleId[];
+      /** How many there are to look at, the waiting ones too. */
+      readonly numberCount: number;
+      readonly targets: TargetRange;
       readonly queued: boolean;
     };
 
@@ -77,28 +87,7 @@ export function findHint(puzzle: Puzzle, board: PlayBoard): Hint | undefined {
   const target = aimedTarget(puzzle, board);
   const onBoard = open(puzzle, board);
   const queued = onBoard.length < ids.length;
-  if (target === undefined) {
-    const divisions = ids.filter(
-      (id) => !isNumberBubble(puzzle, id) && operatorOf(puzzle, id) === "÷",
-    );
-    const isOut = (id: BubbleId) => onBoard.includes(id);
-    // Of equal numbers, those on the board first: they can be shown.
-    const largest = ids
-      .filter((id) => isNumberBubble(puzzle, id))
-      .sort(
-        (a, b) =>
-          puzzle.numbers[b] - puzzle.numbers[a] ||
-          Number(isOut(b)) - Number(isOut(a)),
-      )
-      .slice(0, divisions.length);
-    return {
-      kind: "deduce",
-      count: divisions.length,
-      divisions: divisions.filter(isOut),
-      largest: largest.filter(isOut),
-      queued,
-    };
-  }
+  if (target === undefined) return deduceHint(puzzle, ids, onBoard);
 
   const solution = solveBoard(puzzle, board.moves, target);
   if (!solution) return deadHint(puzzle, board, target);
@@ -116,6 +105,44 @@ export function findHint(puzzle: Puzzle, board: PlayBoard): Hint | undefined {
   }
   const [move] = solution;
   return { kind: "solver", formula: formulaOf(puzzle, move), move, queued };
+}
+
+/** How to work out a hidden target (DESIGN.md 11.3 and 13.2). */
+function deduceHint(
+  puzzle: Puzzle,
+  ids: readonly BubbleId[],
+  onBoard: readonly BubbleId[],
+): Hint {
+  const isOut = (id: BubbleId) => onBoard.includes(id);
+  const { clue: operator, targets } = boardShapeOf(
+    puzzle.generatorVersion,
+    puzzle.difficulty,
+  );
+  const operators = ids.filter(
+    (id) => !isNumberBubble(puzzle, id) && operatorOf(puzzle, id) === operator,
+  );
+  const all = ids.filter((id) => isNumberBubble(puzzle, id));
+  const numbers =
+    operator === "+"
+      ? all.filter((id) => puzzle.numbers[id] < targets.max)
+      : // Of equal numbers, those on the board first: they can be shown.
+        all
+          .sort(
+            (a, b) =>
+              puzzle.numbers[b] - puzzle.numbers[a] ||
+              Number(isOut(b)) - Number(isOut(a)),
+          )
+          .slice(0, operators.length);
+  return {
+    kind: "deduce",
+    operator,
+    count: operators.length,
+    operators: operators.filter(isOut),
+    numbers: numbers.filter(isOut),
+    numberCount: numbers.length,
+    targets,
+    queued: onBoard.length < ids.length,
+  };
 }
 
 function deadHint(puzzle: Puzzle, board: PlayBoard, target: number): Hint {
@@ -168,7 +195,7 @@ export function hintFocus(
     case "solver":
       return stage > 1 ? hint.move : [hint.move[0]];
     case "deduce":
-      return stage > 1 ? hint.largest : hint.divisions;
+      return stage > 1 ? hint.numbers : hint.operators;
     case "dead":
       return [];
   }

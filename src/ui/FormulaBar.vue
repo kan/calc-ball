@@ -7,10 +7,9 @@ import { computed } from "vue";
 import {
   type BubbleId,
   type BubbleSet,
-  MAX_TARGET,
-  MIN_TARGET,
   OPERATORS,
   REFILL_SIZE,
+  type TargetRange,
 } from "../core/model";
 import { poolOf } from "../core/rules";
 import { type Selection, formulaSlots } from "../core/selection";
@@ -27,6 +26,8 @@ const props = defineProps<{
   judged?: JudgedFormula;
   /** Undefined shows 「？」: the first formula decides it. */
   target?: number;
+  /** Where a target not decided yet lies. */
+  targets?: TargetRange;
   /** The true target is hidden: the one shown is provisional. */
   provisional: boolean;
   disabled: boolean;
@@ -71,7 +72,8 @@ const operatorsLeft = computed(() => {
 
 const targetName = computed(() => {
   if (props.target === undefined) {
-    return `目標はまだ分かりません。答えは ${MIN_TARGET} から ${MAX_TARGET} です`;
+    const { targets } = props;
+    return `目標はまだ分かりません${targets ? `。答えは ${targets.min} から ${targets.max} です` : ""}`;
   }
   return `${props.provisional ? "仮の目標" : "目標"} ${props.target}`;
 });
@@ -86,8 +88,8 @@ const targetName = computed(() => {
         role="img"
         :aria-label="targetName"
       >
-        <small v-if="target === undefined"
-          >目標 {{ MIN_TARGET }}〜{{ MAX_TARGET }}</small
+        <small v-if="target === undefined && targets"
+          >目標 {{ targets.min }}〜{{ targets.max }}</small
         >
         <small v-else>{{ provisional ? "仮の目標" : "目標" }}</small>
         <strong>{{ target ?? "？" }}</strong>

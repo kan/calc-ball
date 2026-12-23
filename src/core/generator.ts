@@ -1,7 +1,8 @@
-import { C1, C1_SET_COUNTS, generateC1 } from "./generator-c1";
+import { C1, C1_SET_COUNTS, C1_TARGETS, generateC1 } from "./generator-c1";
 import { C2, C2_KINDS, generateRefilling } from "./generator-c2";
 import { C3, C3_KINDS, generateC3 } from "./generator-c3";
-import { type Difficulty, type Puzzle } from "./model";
+import { C4, C4_KIND, C4_TARGETS, generateC4 } from "./generator-c4";
+import { type Difficulty, type Puzzle, type TargetRange } from "./model";
 
 /**
  * The version new puzzles are made with. A difficulty that a new version
@@ -10,7 +11,7 @@ import { type Difficulty, type Puzzle } from "./model";
 const CURRENT_VERSIONS: Readonly<Record<Difficulty, string>> = {
   easy: C3,
   normal: C2,
-  hard: C3,
+  hard: C4,
 };
 
 export function currentGeneratorVersion(difficulty: Difficulty): string {
@@ -22,6 +23,10 @@ export interface BoardShape {
   readonly sets: number;
   /** How many bubbles start on the board; undefined for all of them. */
   readonly capacity?: number;
+  /** What the target is drawn from. */
+  readonly targets: TargetRange;
+  /** The operator whose sets tell the most of a hidden target (13.2). */
+  readonly clue: "+" | "÷";
 }
 
 interface VersionedGenerator {
@@ -30,20 +35,29 @@ interface VersionedGenerator {
 }
 
 const c1 = (difficulty: Difficulty): VersionedGenerator => ({
-  shape: { sets: C1_SET_COUNTS[difficulty] },
+  shape: {
+    sets: C1_SET_COUNTS[difficulty],
+    targets: C1_TARGETS,
+    clue: "÷",
+  },
   generate: (seed) => generateC1(seed, difficulty),
 });
 
 const c2 = (difficulty: keyof typeof C2_KINDS): VersionedGenerator => ({
-  shape: C2_KINDS[difficulty],
+  shape: { ...C2_KINDS[difficulty], targets: C1_TARGETS, clue: "÷" },
   generate: (seed) =>
     generateRefilling(C2, difficulty, C2_KINDS[difficulty], seed),
 });
 
 const c3 = (difficulty: keyof typeof C3_KINDS): VersionedGenerator => ({
-  shape: C3_KINDS[difficulty],
+  shape: { ...C3_KINDS[difficulty], targets: C1_TARGETS, clue: "÷" },
   generate: (seed) => generateC3(seed, difficulty),
 });
+
+const c4: VersionedGenerator = {
+  shape: { ...C4_KIND, targets: C4_TARGETS, clue: "+" },
+  generate: generateC4,
+};
 
 /**
  * Every released version stays here, frozen (DESIGN.md chapter 14), with the
@@ -56,6 +70,7 @@ const GENERATORS = new Map<
   [C1, { easy: c1("easy"), normal: c1("normal"), hard: c1("hard") }],
   [C2, { easy: c2("easy"), normal: c2("normal") }],
   [C3, { easy: c3("easy"), hard: c3("hard") }],
+  [C4, { hard: c4 }],
 ]);
 
 /** Whether the version makes boards of the difficulty. */

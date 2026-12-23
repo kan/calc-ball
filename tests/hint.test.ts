@@ -24,6 +24,17 @@ import { LATE, QUEUED, UNDECIDED, handMade, hidden, played } from "./helpers";
 
 const puzzle = handMade(10, [7, 3, 13, 3, 40, 4, 5, 2], [1, 1, 1, 1]);
 
+const DEDUCE = {
+  kind: "deduce",
+  operator: "÷",
+  count: 3,
+  operators: [2],
+  numbers: [1],
+  numberCount: 3,
+  targets: { min: 6, max: 15 },
+  queued: true,
+} as const;
+
 describe("hints on a board that can be cleared", () => {
   it("looks at the large numbers first, then says why, then does it", () => {
     const hint = findHint(puzzle, newBoard())!;
@@ -67,6 +78,7 @@ describe("hints on a board that can be cleared", () => {
     ["c2", "normal"],
     ["c3", "easy"],
     ["c3", "hard"],
+    ["c4", "hard"],
   ] as const)(
     "clears every %s %s board followed to the end",
     (version, difficulty) => {
@@ -152,51 +164,99 @@ describe("hints before the first set with the target hidden", () => {
   });
 
   it("counts the waiting ones, and points only at those on the board", () => {
-    for (let i = 0; i < 20; i += 1) {
-      const waiting = generatePuzzle(`deduce-${i}`, "hard", "c3");
+    for (let i = 0; i < 40; i += 1) {
+      const version = i % 2 === 0 ? "c3" : "c4";
+      const waiting = generatePuzzle(`deduce-${i}`, "hard", version);
       const hint = findHint(waiting, newBoard())!;
       if (hint.kind !== "deduce") throw new Error(hint.kind);
-      const divisions = waiting.operators[3];
-      expect(hint).toMatchObject({ count: divisions, queued: true });
+      const adds = version === "c4";
+      const count = waiting.operators[adds ? 0 : 3];
+      expect(hint).toMatchObject({
+        operator: adds ? "+" : "÷",
+        count,
+        numberCount: adds
+          ? waiting.numbers.filter((n) => n < 20).length
+          : count,
+        queued: true,
+      });
       const out = openBubbles(waiting, []);
       expect(out).toEqual(
-        expect.arrayContaining([...hint.divisions, ...hint.largest]),
+        expect.arrayContaining([...hint.operators, ...hint.numbers]),
       );
-      // Every number on the board above the smallest of the largest is lit,
-      // and of those equal to it as many as there is room for.
-      const smallest = waiting.numbers.slice(-divisions)[0];
-      const above = waiting.numbers.filter((n) => n > smallest).length;
-      const isLit = (id: number) => hint.largest.includes(id);
+      // Every number on the board further out than the last one looked at is
+      // lit, and of those equal to it as many as there is room for.
+      const looked = adds
+        ? waiting.numbers.slice(0, hint.numberCount)
+        : waiting.numbers.slice(-hint.numberCount).reverse();
+      const last = looked.at(-1)!;
+      const isFurther = (n: number) => (adds ? n < last : n > last);
+      const isLit = (id: number) => hint.numbers.includes(id);
       const numbersOut = out.filter((id) => id < waiting.numbers.length);
-      const equal = numbersOut.filter((id) => waiting.numbers[id] === smallest);
+      const equal = numbersOut.filter((id) => waiting.numbers[id] === last);
       expect(
-        numbersOut.filter((id) => waiting.numbers[id] > smallest).every(isLit),
+        numbersOut.filter((id) => isFurther(waiting.numbers[id])).every(isLit),
       ).toBe(true);
       expect(equal.filter(isLit)).toHaveLength(
-        Math.min(equal.length, divisions - above),
+        Math.min(equal.length, looked.filter((n) => n === last).length),
       );
-      expect(hintText(hint, 1, undefined)).toContain(
-        `控えも含めて ${divisions} 個`,
-      );
+      const words = hintText(hint, 1, undefined);
+      expect(words).toContain(`控えも含めて ${count} 個`);
+      expect(words).toContain(version === "c4" ? "6〜20" : "6〜15");
     }
   });
 
-  it("says how many of the largest are lit, and where the rest are", () => {
-    const words = (largest: number[]) =>
-      hintText(
-        { kind: "deduce", count: 2, divisions: [], largest, queued: true },
-        2,
-        undefined,
-      );
+  it.each(["c1", "c3", "c4"])(
+    "finds the target of most %s boards, looking where it says",
+    (version) => {
+      let found = 0;
+      for (let i = 0; i < 100; i += 1) {
+        // Everything out, so that all there is to look at is lit.
+        const { refill: _, ...all } = generatePuzzle(`d${i}`, "hard", version);
+        const hint = findHint(all, newBoard())!;
+        if (hint.kind !== "deduce") throw new Error(hint.kind);
+        const lit = hint.numbers.map((id) => all.numbers[id]);
+        const count = (n: number) => lit.filter((m) => m === n).length;
+        const score = (guess: number) => {
+          if (hint.operator === "÷") {
+            return lit.filter((n) => [2, 3, 4].includes(n / guess)).length;
+          }
+          let pairs = 0;
+          for (let a = 1; a * 2 < guess; a += 1) {
+            pairs += Math.min(count(a), count(guess - a));
+          }
+          return pairs + Math.floor(count(guess / 2) / 2);
+        };
+        const { min, max } = hint.targets;
+        const scores = Array.from({ length: max - min + 1 }, (_, k) =>
+          score(min + k),
+        );
+        const best = Math.max(...scores);
+        if (
+          scores[all.target - min] === best &&
+          scores.filter((s) => s === best).length === 1
+        ) {
+          found += 1;
+        }
+      }
+      expect(found).toBeGreaterThan(70);
+    },
+  );
+
+  it("says how many of the numbers are lit, and where the rest are", () => {
+    const words = (numbers: number[]) =>
+      hintText({ ...DEDUCE, count: 2, numberCount: 2, numbers }, 2, undefined);
     expect(words([])).toContain("どれもまだ控えにあります");
     expect(words([1])).toContain("盤面にある 1 個を光らせました");
     expect(words([1, 2])).not.toContain("控え");
   });
 
-  it("points at nothing large where no ÷ is left", () => {
-    const none = hidden(handMade(10, [7, 3], [1, 0, 0, 0]));
-    const hint = findHint(none, newBoard())!;
-    expect(hintFocus(none, hint, 2)).toEqual([]);
+  it("points at the numbers that can be added where + tells the most", () => {
+    const made = handMade(10, [7, 3, 26, 16], [1, 1, 0, 0]);
+    const adding = { ...hidden(made), generatorVersion: "c4" };
+    const hint = findHint(adding, newBoard())!;
+    expect(hintFocus(adding, hint, 1)).toEqual([4]);
+    expect(hintFocus(adding, hint, 2)).toEqual([0, 1, 2]);
+    expect(hintText(hint, 2, undefined)).toContain("20 より小さい 3 個の数を");
   });
 });
 
@@ -227,8 +287,8 @@ it("has words for every stage of every kind", () => {
     { kind: "solver", formula, move, queued: true },
     { kind: "dead", undoCount: 3, wrongTarget: false },
     { kind: "dead", undoCount: 3, wrongTarget: true },
-    { kind: "deduce", count: 1, divisions: [2], largest: [1], queued: false },
-    { kind: "deduce", count: 3, divisions: [2], largest: [1], queued: true },
+    DEDUCE,
+    { ...DEDUCE, operator: "+", numberCount: 6 },
   ];
   for (const hint of hints) {
     for (let stage = 1; stage < lastStage(hint); stage += 1) {

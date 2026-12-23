@@ -6,12 +6,11 @@
 import {
   type Difficulty,
   MAX_NUMBER,
-  MAX_TARGET,
-  MIN_TARGET,
   OPERATORS,
   type Operator,
   type OperatorCounts,
   type Puzzle,
+  type TargetRange,
 } from "./model";
 import {
   type RandomSource,
@@ -35,13 +34,16 @@ export const C1_SET_COUNTS: Readonly<Record<Difficulty, number>> = {
   hard: 12,
 };
 
+/** Of c2 and c3 too. */
+export const C1_TARGETS: TargetRange = { min: 6, max: 15 };
+
 /** Tries are counted, never timed, so a seed always gives the same board. */
 const MAX_ATTEMPTS = 5000;
 
 export type Candidate = Pick<Puzzle, "target" | "numbers" | "operators">;
 
 /** The smaller factors of the target from 2; none for 7, 11 and 13. */
-function smallFactors(target: number): number[] {
+export function smallFactors(target: number): number[] {
   const factors: number[] = [];
   for (let small = 2; small * small <= target; small += 1) {
     if (target % small === 0) factors.push(small);
@@ -99,7 +101,8 @@ export function drawFormula(
 }
 
 export function drawTarget(random: RandomSource): number {
-  return MIN_TARGET + randomInt(random, MAX_TARGET - MIN_TARGET + 1);
+  const { min, max } = C1_TARGETS;
+  return min + randomInt(random, max - min + 1);
 }
 
 /** One board for the target from a random stream, not yet checked. */

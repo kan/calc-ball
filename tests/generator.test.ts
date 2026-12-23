@@ -8,13 +8,7 @@ import {
   generatePuzzle,
   isSupportedGenerator,
 } from "../src/core/generator";
-import {
-  DIFFICULTIES,
-  MAX_TARGET,
-  MIN_TARGET,
-  type Puzzle,
-  hasValidBubbles,
-} from "../src/core/model";
+import { DIFFICULTIES, type Puzzle, hasValidBubbles } from "../src/core/model";
 import { canonicalPuzzleDefinition } from "../src/core/puzzle-identity";
 import { fullPool } from "../src/core/rules";
 import { clearableTargets } from "../src/core/solver";
@@ -58,11 +52,15 @@ describe.each(DIFFICULTIES)("%s boards", (difficulty) => {
   // The conditions fit some targets more often than others: were they allowed
   // to choose the target, the hidden one of 上級 could be guessed.
   it("have every target about as often", () => {
-    for (let target = MIN_TARGET; target <= MAX_TARGET; target += 1) {
-      const count = made.filter((puzzle) => puzzle.target === target).length;
-      expect(count).toBeGreaterThanOrEqual(5);
-      expect(count).toBeLessThanOrEqual(30);
-    }
+    const version = currentGeneratorVersion(difficulty);
+    const { min, max } = boardShapeOf(version, difficulty).targets;
+    const counts = Array.from(
+      { length: max - min + 1 },
+      (_, i) => made.filter((puzzle) => puzzle.target === min + i).length,
+    );
+    expect(counts.reduce((sum, n) => sum + n, 0)).toBe(made.length);
+    expect(Math.min(...counts)).toBeGreaterThanOrEqual(3);
+    expect(Math.max(...counts)).toBeLessThanOrEqual(30);
   });
 
   it("come out varied", () => {
@@ -88,12 +86,36 @@ it("makes easy boards with few traps, and the others with many", () => {
 });
 
 it("makes 1 × target only where nothing else multiplies to it, and once", () => {
-  for (const puzzle of DIFFICULTIES.flatMap((d) => boards(d, 150))) {
+  const made = [
+    ...boards("easy", 150),
+    ...boards("normal", 150),
+    ...Array.from({ length: 150 }, (_, i) =>
+      generatePuzzle(`board-${i}`, "hard", "c3"),
+    ),
+  ];
+  for (const puzzle of made) {
     // Up to 9 the target may also be what a subtraction takes away.
     if (puzzle.target < 10) continue;
     const dull = puzzle.numbers.filter((n) => n === puzzle.target).length;
     expect(dull).toBe([11, 13].includes(puzzle.target) ? 1 : 0);
   }
+});
+
+// What gave the hidden target away before c4 (DESIGN.md 13.2).
+it("does not tell the target of 上級 by its × or ÷", () => {
+  const made = boards("hard", 150);
+  const isPrime = (n: number) => [7, 11, 13, 17, 19].includes(n);
+  for (const { target, numbers, operators } of made) {
+    const [, subtractions, times, divisions] = operators;
+    expect(times).toBeLessThanOrEqual(isPrime(target) ? 1 : 3);
+    expect(divisions).toBeLessThanOrEqual(3);
+    // Every subtraction, too, has a number well above the target.
+    const large = numbers.filter((n) => n >= target + 10).length;
+    expect(large).toBeGreaterThanOrEqual(subtractions);
+  }
+  const single = made.filter(({ operators }) => operators[2] === 1);
+  const others = single.filter(({ target }) => !isPrime(target));
+  expect(others.length / single.length).toBeGreaterThan(0.25);
 });
 
 it("gives the same board for the same seed", () => {
@@ -155,6 +177,17 @@ it("keeps the boards of c3 frozen", () => {
   }
   expect(hash.digest("hex")).toMatchInlineSnapshot(
     `"4fe0a5c68629a49be47ee69127d0aacd08681cd0bbcd75cf28b5029a17fd5d0f"`,
+  );
+});
+
+it("keeps the boards of c4 frozen", () => {
+  const hash = createHash("sha256");
+  for (let i = 0; i < 100; i += 1) {
+    const puzzle = generatePuzzle(`frozen-${i}`, "hard", "c4");
+    hash.update(canonicalPuzzleDefinition(puzzle));
+  }
+  expect(hash.digest("hex")).toMatchInlineSnapshot(
+    `"961e4f59c81822ca0a5e9db5f529213356989f718b74f8818f8a87b3f3a7608d"`,
   );
 });
 

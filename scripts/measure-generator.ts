@@ -4,15 +4,14 @@
  */
 import { performance } from "node:perf_hooks";
 import { measureFirstMoves } from "../src/core/generator-c2";
-import { generatePuzzle } from "../src/core/generator";
+import { boardShapeOf, generatePuzzle } from "../src/core/generator";
 import {
   DIFFICULTIES,
   MAX_NUMBER,
-  MAX_TARGET,
-  MIN_TARGET,
   type Move,
   OPERATORS,
   type Puzzle,
+  type TargetRange,
   setCount,
 } from "../src/core/model";
 import {
@@ -61,22 +60,18 @@ function decidedAlongClear(puzzle: Puzzle): number {
 }
 
 /**
- * DESIGN.md 13.2: the answer guessed from the largest numbers alone, one for
- * each ÷, taking the target that the most of them are 2 to 4 times of.
+ * DESIGN.md 13.2: whether the target alone has the highest score, which is
+ * how a player would guess it.
  */
-function guessesTarget(pool: Pool, target: number): boolean {
-  const divisions = pool.operators[OPERATORS.indexOf("÷")];
-  const largest: number[] = [];
-  for (let n = MAX_NUMBER; n >= 1 && largest.length < divisions; n -= 1) {
-    for (let i = 0; i < pool.numbers[n]; i += 1) largest.push(n);
-  }
-  largest.length = Math.min(largest.length, divisions);
+function standsOut(
+  score: (guess: number) => number,
+  target: number,
+  { min, max }: TargetRange,
+): boolean {
   let best: number[] = [];
   let most = 0;
-  for (let guess = MIN_TARGET; guess <= MAX_TARGET; guess += 1) {
-    const fits = largest.filter((n) =>
-      [2, 3, 4].some((small) => calculate(n, "÷", small) === guess),
-    ).length;
+  for (let guess = min; guess <= max; guess += 1) {
+    const fits = score(guess);
     if (fits > most) {
       best = [guess];
       most = fits;
@@ -85,6 +80,48 @@ function guessesTarget(pool: Pool, target: number): boolean {
   return best.length === 1 && best[0] === target;
 }
 
+/** The largest numbers, one for each ÷: how many are 2 to 4 times `guess`. */
+function largeMultiples(pool: Pool): (guess: number) => number {
+  const divisions = pool.operators[OPERATORS.indexOf("÷")];
+  const largest: number[] = [];
+  for (let n = MAX_NUMBER; n >= 1 && largest.length < divisions; n -= 1) {
+    for (let i = 0; i < pool.numbers[n]; i += 1) largest.push(n);
+  }
+  largest.length = Math.min(largest.length, divisions);
+  return (guess) =>
+    largest.filter((n) =>
+      [2, 3, 4].some((small) => calculate(n, "÷", small) === guess),
+    ).length;
+}
+
+/** Any number 2 to 4 times `guess`, where the smaller one is there too. */
+function multiples({ numbers }: Pool): (guess: number) => number {
+  return (guess) =>
+    [2, 3, 4]
+      .filter((small) => numbers[small] > 0)
+      .reduce((sum, small) => sum + (numbers[guess * small] ?? 0), 0);
+}
+
+/** How many pairs add up to `guess`. */
+function additions({ numbers }: Pool): (guess: number) => number {
+  return (guess) => {
+    let pairs = 0;
+    for (let a = 1; a * 2 <= guess; a += 1) {
+      pairs +=
+        a * 2 === guess
+          ? Math.floor(numbers[a] / 2)
+          : Math.min(numbers[a], numbers[guess - a]);
+    }
+    return pairs;
+  };
+}
+
+const WAYS = [
+  ["the largest numbers", largeMultiples],
+  ["all multiples", multiples],
+  ["additions", additions],
+] as const;
+
 for (const difficulty of DIFFICULTIES) {
   const random = createWideSeededRandom(`measure:${difficulty}`);
   const times: number[] = [];
@@ -92,7 +129,7 @@ for (const difficulty of DIFFICULTIES) {
   const traps: number[] = [];
   const decided: number[] = [];
   const along: number[] = [];
-  let guessed = 0;
+  const guessed = WAYS.map(() => 0);
   // The first boards warm the code up and are not timed.
   for (let i = -20; i < boards; i += 1) {
     const before = performance.now();
@@ -110,7 +147,10 @@ for (const difficulty of DIFFICULTIES) {
     traps.push(first.traps / first.formulas);
     decided.push(decidedMoves(puzzle, [], puzzle.target).length);
     along.push(decidedAlongClear(puzzle));
-    if (guessesTarget(pool, puzzle.target)) guessed += 1;
+    const { targets } = boardShapeOf(puzzle.generatorVersion, difficulty);
+    WAYS.forEach(([, score], way) => {
+      if (standsOut(score(pool), puzzle.target, targets)) guessed[way] += 1;
+    });
   }
   const percent = (value: number) => `${(value * 100).toFixed(0)}%`;
   console.log(`${difficulty} (${boards} boards)`);
@@ -127,6 +167,6 @@ for (const difficulty of DIFFICULTIES) {
     `  sets decided by techniques: at the start median ${quantile(decided, 0.5)}, along a clear mean ${mean(along).toFixed(1)}`,
   );
   console.log(
-    `  target guessed from the large numbers: ${percent(guessed / boards)}`,
+    `  target guessed from ${WAYS.map(([name], way) => `${name}: ${percent(guessed[way] / boards)}`).join(", ")}`,
   );
 }
