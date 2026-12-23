@@ -61,12 +61,14 @@ const boardTitle = computed(() =>
   puzzle.value ? DIFFICULTY_LABELS[puzzle.value.difficulty] : "",
 );
 
-/** Where the target lies, while it is still to be worked out. */
-const hiddenTargets = computed(() => {
+const hiddenShape = computed(() => {
   if (!puzzle.value || play.target.value !== undefined) return undefined;
   const { generatorVersion, difficulty } = puzzle.value;
-  return boardShapeOf(generatorVersion, difficulty).targets;
+  return boardShapeOf(generatorVersion, difficulty);
 });
+
+/** Where the target lies, while it is still to be worked out. */
+const hiddenTargets = computed(() => hiddenShape.value?.targets);
 
 /** While the target is still to be worked out, the bubbles keep still. */
 const motion = computed(() =>
@@ -445,8 +447,14 @@ onBeforeUnmount(() => {
           <template v-else>{{ boardTitle }}</template>
         </p>
         <p v-if="!loading && hiddenTargets" class="note">
-          目標は {{ hiddenTargets.min }}〜{{ hiddenTargets.max }}
-          のどれかで、隠れています。最初に作った式の答えが、仮の目標になります。残っている演算子の個数と、同じ答えになる組の多さが手がかりです。
+          目標は {{ hiddenTargets.min }}〜{{
+            hiddenTargets.max
+          }}
+          のどれかで、隠れています。最初に作った式の答えが、仮の目標になります。{{
+            hiddenShape?.clue === "sums"
+              ? "足すと同じ答えになる組の多さが手がかりです。"
+              : "「÷」の個数と、目標の 2〜4 倍になる数の多さが手がかりです。"
+          }}
         </p>
         <p
           v-if="!loading && !play.started.value && puzzle?.refill"

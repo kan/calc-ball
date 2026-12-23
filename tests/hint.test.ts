@@ -26,6 +26,7 @@ const puzzle = handMade(10, [7, 3, 13, 3, 40, 4, 5, 2], [1, 1, 1, 1]);
 
 const DEDUCE = {
   kind: "deduce",
+  clue: "largest",
   operator: "÷",
   count: 3,
   operators: [2],
@@ -79,6 +80,7 @@ describe("hints on a board that can be cleared", () => {
     ["c3", "easy"],
     ["c3", "hard"],
     ["c4", "hard"],
+    ["c5", "hard"],
   ] as const)(
     "clears every %s %s board followed to the end",
     (version, difficulty) => {
@@ -205,7 +207,16 @@ describe("hints before the first set with the target hidden", () => {
     }
   });
 
-  it.each(["c1", "c3", "c4"])(
+  it("looks at every number that could be a multiple of the target", () => {
+    const made = generatePuzzle("multiples", "hard", "c5");
+    const hint = findHint(made, newBoard())!;
+    const out = openBubbles(made, []).filter((id) => made.numbers[id] >= 12);
+    const lit = out.filter((id) => id < made.numbers.length);
+    expect([...hintFocus(made, hint, 2)].sort()).toEqual([...lit].sort());
+    expect(hintText(hint, 2, undefined)).toContain("12 以上の");
+  });
+
+  it.each(["c1", "c3", "c4", "c5"])(
     "finds the target of most %s boards, looking where it says",
     (version) => {
       let found = 0;
@@ -288,7 +299,8 @@ it("has words for every stage of every kind", () => {
     { kind: "dead", undoCount: 3, wrongTarget: false },
     { kind: "dead", undoCount: 3, wrongTarget: true },
     DEDUCE,
-    { ...DEDUCE, operator: "+", numberCount: 6 },
+    { ...DEDUCE, clue: "sums", operator: "+" },
+    { ...DEDUCE, clue: "multiples" },
   ];
   for (const hint of hints) {
     for (let stage = 1; stage < lastStage(hint); stage += 1) {

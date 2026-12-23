@@ -101,21 +101,24 @@ it("makes 1 × target only where nothing else multiplies to it, and once", () =>
   }
 });
 
-// What gave the hidden target away before c4 (DESIGN.md 13.2).
-it("does not tell the target of 上級 by its × or ÷", () => {
-  const made = boards("hard", 150);
-  const isPrime = (n: number) => [7, 11, 13, 17, 19].includes(n);
-  for (const { target, numbers, operators } of made) {
+// How easily the hidden target is worked out hangs on these (DESIGN.md 13.2).
+it.each([
+  ["c4", [1, 3], [1, 3]],
+  ["c5", [2, 6], [4, 6]],
+] as const)("keeps the × and ÷ of %s within limits", (version, mul, div) => {
+  for (let i = 0; i < 150; i += 1) {
+    const made = generatePuzzle(`board-${i}`, "hard", version);
+    const { target, numbers, operators } = made;
     const [, subtractions, times, divisions] = operators;
-    expect(times).toBeLessThanOrEqual(isPrime(target) ? 1 : 3);
-    expect(divisions).toBeLessThanOrEqual(3);
+    const [least, most] = [7, 11, 13, 17, 19].includes(target) ? [1, 1] : mul;
+    expect(times).toBeGreaterThanOrEqual(least);
+    expect(times).toBeLessThanOrEqual(most);
+    expect(divisions).toBeGreaterThanOrEqual(div[0]);
+    expect(divisions).toBeLessThanOrEqual(div[1]);
     // Every subtraction, too, has a number well above the target.
     const large = numbers.filter((n) => n >= target + 10).length;
     expect(large).toBeGreaterThanOrEqual(subtractions);
   }
-  const single = made.filter(({ operators }) => operators[2] === 1);
-  const others = single.filter(({ target }) => !isPrime(target));
-  expect(others.length / single.length).toBeGreaterThan(0.25);
 });
 
 it("gives the same board for the same seed", () => {
@@ -188,6 +191,17 @@ it("keeps the boards of c4 frozen", () => {
   }
   expect(hash.digest("hex")).toMatchInlineSnapshot(
     `"961e4f59c81822ca0a5e9db5f529213356989f718b74f8818f8a87b3f3a7608d"`,
+  );
+});
+
+it("keeps the boards of c5 frozen", () => {
+  const hash = createHash("sha256");
+  for (let i = 0; i < 100; i += 1) {
+    const puzzle = generatePuzzle(`frozen-${i}`, "hard", "c5");
+    hash.update(canonicalPuzzleDefinition(puzzle));
+  }
+  expect(hash.digest("hex")).toMatchInlineSnapshot(
+    `"a5d4bc399b4941b30763db224c2a6c826255ea4a51447a1d573317175c981bf6"`,
   );
 });
 

@@ -3,7 +3,7 @@
  * that would leave a dead board. The words are the screen's
  * (src/ui/hint-view.ts).
  */
-import { boardShapeOf } from "./generator";
+import { type Clue, boardShapeOf } from "./generator";
 import {
   type BubbleId,
   type Move,
@@ -63,15 +63,16 @@ export type Hint =
    */
   | {
       readonly kind: "deduce";
-      /** The one to deduce from: what tells the most on boards so made. */
+      /** What tells the most on boards made as this one. */
+      readonly clue: Clue;
+      /** The operator it is about, and how many there are, waiting or not. */
       readonly operator: "+" | "÷";
-      /** How many of it there are, the waiting ones too. */
       readonly count: number;
       /** Those of them on the board. */
       readonly operators: readonly BubbleId[];
       /**
-       * Of the numbers to look at, those on the board: the largest for ÷,
-       * one for each, and for + all that some target could be the sum of.
+       * Of the numbers to look at, those on the board: the largest, one for
+       * each ÷, or all that could be the multiple or a part of some target.
        */
       readonly numbers: readonly BubbleId[];
       /** How many there are to look at, the waiting ones too. */
@@ -114,27 +115,32 @@ function deduceHint(
   onBoard: readonly BubbleId[],
 ): Hint {
   const isOut = (id: BubbleId) => onBoard.includes(id);
-  const { clue: operator, targets } = boardShapeOf(
+  const { clue, targets } = boardShapeOf(
     puzzle.generatorVersion,
     puzzle.difficulty,
   );
+  const operator = clue === "sums" ? "+" : "÷";
   const operators = ids.filter(
     (id) => !isNumberBubble(puzzle, id) && operatorOf(puzzle, id) === operator,
   );
   const all = ids.filter((id) => isNumberBubble(puzzle, id));
-  const numbers =
-    operator === "+"
-      ? all.filter((id) => puzzle.numbers[id] < targets.max)
-      : // Of equal numbers, those on the board first: they can be shown.
-        all
-          .sort(
-            (a, b) =>
-              puzzle.numbers[b] - puzzle.numbers[a] ||
-              Number(isOut(b)) - Number(isOut(a)),
-          )
-          .slice(0, operators.length);
+  const lookAt: Record<Clue, () => readonly BubbleId[]> = {
+    sums: () => all.filter((id) => puzzle.numbers[id] < targets.max),
+    multiples: () => all.filter((id) => puzzle.numbers[id] >= targets.min * 2),
+    // Of equal numbers, those on the board first: they can be shown.
+    largest: () =>
+      all
+        .sort(
+          (a, b) =>
+            puzzle.numbers[b] - puzzle.numbers[a] ||
+            Number(isOut(b)) - Number(isOut(a)),
+        )
+        .slice(0, operators.length),
+  };
+  const numbers = lookAt[clue]();
   return {
     kind: "deduce",
+    clue,
     operator,
     count: operators.length,
     operators: operators.filter(isOut),

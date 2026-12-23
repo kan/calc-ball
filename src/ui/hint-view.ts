@@ -55,28 +55,31 @@ export function hintText(
         ? `仮の目標 ${target} では、どう消しても全部は消せません。最初まで戻して、答えを推理し直しましょう。`
         : `${hint.undoCount} 組戻すと、全部消せる盤面になります。`;
     case "deduce": {
-      const { operator, count, numberCount, queued } = hint;
-      const range = `${hint.targets.min}〜${hint.targets.max}`;
-      const adds = operator === "+";
+      const { clue, operator, count, numberCount, queued } = hint;
+      const { min, max } = hint.targets;
+      const range = `${min}〜${max}`;
       if (stage === 1) {
         return `答えは ${range} です。「${operator}」は${queued ? "、控えも含めて" : ""} ${count} 個あります。${
-          adds
+          operator === "+"
             ? "「+」の組の数は、どちらも答えより小さくなります。"
             : "「÷」の組の大きい数は、答えの 2〜4 倍です。"
         }`;
       }
-      const shown = numbersShown(
-        adds
-          ? `${hint.targets.max} より小さい ${numberCount} 個の数`
-          : `大きいほうから ${numberCount} 個の数`,
-        numberCount,
-        hint.numbers.length,
-      );
-      return `${shown}${
-        adds
-          ? `足すと同じ答えになる組を、${range} の中でいちばん多く作れる数が有力です。`
-          : `2、3、4 で割って ${range} になる答えのうち、多くの数に共通するものが有力です。`
-      }`;
+      const [which, how] = {
+        sums: [
+          `${max} より小さい ${numberCount} 個の数`,
+          `足すと同じ答えになる組を、${range} の中でいちばん多く作れる数が有力です。`,
+        ],
+        multiples: [
+          `${min * 2} 以上の ${numberCount} 個の数`,
+          `${range} のうち、2 倍、3 倍、4 倍の数がいちばん多くあるものが有力です。`,
+        ],
+        largest: [
+          `大きいほうから ${numberCount} 個の数`,
+          `2、3、4 で割って ${range} になる答えのうち、多くの数に共通するものが有力です。`,
+        ],
+      }[clue];
+      return `${numbersShown(which, numberCount, hint.numbers.length)}${how}`;
     }
   }
 }
