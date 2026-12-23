@@ -68,11 +68,9 @@ function drawLimitedOperators(
   return shuffled(operators, random);
 }
 
-/** How c4 draws the sets, and c5 with other limits. */
-export const drawingWith = (limits: OperatorLimits): SetDrawing => ({
+/** The targets and the numbers, whichever the operators are. */
+export const C4_NUMBERS: Pick<SetDrawing, "target" | "formula"> = {
   target: (random) => drawBetween(C4_TARGETS, random),
-  operators: (count, target, random) =>
-    drawLimitedOperators(limits, count, target, random),
   formula(target, operator, random) {
     if (operator === "−") {
       // Large numbers that no ÷ explains.
@@ -87,6 +85,13 @@ export const drawingWith = (limits: OperatorLimits): SetDrawing => ({
     }
     return drawFormula(target, operator, random);
   },
+};
+
+/** How c4 draws the sets, and c5 with other limits. */
+export const drawingWith = (limits: OperatorLimits): SetDrawing => ({
+  ...C4_NUMBERS,
+  operators: (count, target, random) =>
+    drawLimitedOperators(limits, count, target, random),
 });
 
 /**

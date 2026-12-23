@@ -24,7 +24,8 @@ import { MemoryStorage, PLAY_ID } from "./helpers";
 
 const puzzle = generatePuzzle("save", "easy", "c1");
 /** Its target is hidden. */
-const hard = generatePuzzle("save", "hard");
+const hard = generatePuzzle("save", "hard", "c5");
+const shown = generatePuzzle("save", "hard");
 
 /** The first sets of a clear. */
 function take(count: number, of = puzzle) {
@@ -57,6 +58,7 @@ describe("the saved game (DATA_CONTRACT.md)", () => {
     ["hidden target, in play", game(take(2, hard), false, hard)],
     ["hidden target, taken back", game(restart(take(2, hard)), false, hard)],
     ["hidden target, redone", game(redo(restart(take(2, hard))), false, hard)],
+    ["上級 with its target shown", game(take(3, shown), false, shown)],
     ["the answer shown", game(reveal(take(2, hard)), false, hard)],
   ])("comes back the same: %s", (_, saved) => {
     expect(roundTrip(saved)).toEqual(saved);

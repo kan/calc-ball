@@ -119,6 +119,7 @@ function deduceHint(
     puzzle.generatorVersion,
     puzzle.difficulty,
   );
+  if (!clue) throw new Error("The target of this board is not hidden.");
   const operator = clue === "sums" ? "+" : "÷";
   const operators = ids.filter(
     (id) => !isNumberBubble(puzzle, id) && operatorOf(puzzle, id) === operator,

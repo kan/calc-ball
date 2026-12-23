@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The records on this device, per difficulty (DESIGN.md 15.1). */
 import { computed, ref } from "vue";
-import { DIFFICULTIES, type Difficulty, hidesTarget } from "../core/model";
+import { DIFFICULTIES, type Difficulty } from "../core/model";
 import { type ResultHistory, recentPlays, summarize } from "../core/results";
 import { formatPlayDate, formatSeconds } from "./format";
 import { DIFFICULTY_LABELS } from "./labels";
@@ -66,9 +66,6 @@ function average(value: number | undefined, format: (n: number) => string) {
         <dd>{{ average(summary.averageHints, (n) => n.toFixed(1)) }}</dd>
       </div>
     </dl>
-    <p v-if="hidesTarget(difficulty)" class="note">
-      最短時間には、答えを見たクリアを含めません。
-    </p>
 
     <h3>最近のプレイ</h3>
     <p v-if="recent.length === 0" class="note">まだプレイしていません。</p>

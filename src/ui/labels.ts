@@ -33,7 +33,7 @@ export const DIFFICULTY_CHOICE_NOTES: Readonly<
 > = {
   easy: `${sizeOf("easy")}。相手が 1 つの数から消すと、消しきりやすい`,
   normal: `${sizeOf("normal")}。消す順番を読む`,
-  hard: `${sizeOf("hard")}。隠れている目標も推理する`,
+  hard: `${sizeOf("hard")}。大きい数どうしの引き算も使う`,
   random: "3 つの中から、問題ごとに選ばれる",
 };
 

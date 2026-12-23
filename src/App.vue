@@ -14,8 +14,8 @@ import {
   watch,
 } from "vue";
 import { type DifficultyChoice, pickDifficulty } from "./core/choice";
-import { boardShapeOf } from "./core/generator";
-import { REFILL_SIZE, hidesTarget } from "./core/model";
+import { boardShapeOf, hidesTarget } from "./core/generator";
+import { REFILL_SIZE } from "./core/model";
 import { type SeedCode } from "./core/seed-code";
 import { rememberTutorial, shouldShowTutorial } from "./core/tutorial";
 import BubbleBoard from "./ui/BubbleBoard.vue";
@@ -378,7 +378,7 @@ onBeforeUnmount(() => {
             v-if="clearShown && play.attempt.value"
             :title="boardTitle"
             :target="puzzle.target"
-            :provisional="hidesTarget(puzzle.difficulty)"
+            :provisional="hidesTarget(puzzle)"
             :revealed="board.revealed"
             :elapsed-seconds="play.elapsedSeconds.value"
             :hints-used="play.attempt.value.hintsUsed"

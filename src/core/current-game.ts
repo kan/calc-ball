@@ -4,14 +4,8 @@
  * and speeds are not saved.
  */
 import { type Attempt, isCount, parseAttempt } from "./attempt";
-import { boardShapeOf } from "./generator";
-import {
-  type Move,
-  type Puzzle,
-  type Refill,
-  hidesTarget,
-  setCount,
-} from "./model";
+import { boardShapeOf, hidesTarget } from "./generator";
+import { type Move, type Puzzle, type Refill, setCount } from "./model";
 import { type PlayBoard, isCleared, provisionalTarget } from "./play";
 import { type PlayTimer, pauseTimer } from "./play-timer";
 import { isFairBoard } from "./puzzle-identity";
@@ -114,7 +108,7 @@ function parseBoard(
   puzzle: Puzzle,
 ): PlayBoard | undefined {
   const { revealed, moves, redo } = value;
-  const hides = hidesTarget(puzzle.difficulty);
+  const hides = hidesTarget(puzzle);
   if (
     typeof revealed !== "boolean" ||
     (revealed && !hides) ||

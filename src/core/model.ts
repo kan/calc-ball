@@ -15,14 +15,6 @@ export function isDifficulty(value: unknown): value is Difficulty {
   return DIFFICULTIES.includes(value as Difficulty);
 }
 
-/**
- * 上級 starts with its target hidden, for the player to work out
- * (DESIGN.md chapter 13).
- */
-export function hidesTarget(difficulty: Difficulty): boolean {
-  return difficulty === "hard";
-}
-
 export const MIN_NUMBER = 1;
 export const MAX_NUMBER = 60;
 /** Of any board; each version of the generator has its own TargetRange. */

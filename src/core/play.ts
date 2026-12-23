@@ -2,7 +2,8 @@
  * One board in play: the sets taken off, what can be taken back, and which
  * target the player aims at (DESIGN.md chapters 4, 6 and 13).
  */
-import { type BubbleId, type Move, type Puzzle, hidesTarget } from "./model";
+import { hidesTarget } from "./generator";
+import { type BubbleId, type Move, type Puzzle } from "./model";
 import {
   moveAnswer,
   openBubbles,
@@ -26,7 +27,7 @@ export function newBoard(): PlayBoard {
 
 /** Whether the true target is hidden from the player. */
 export function isTargetHidden(puzzle: Puzzle, board: PlayBoard): boolean {
-  return hidesTarget(puzzle.difficulty) && !board.revealed;
+  return !board.revealed && hidesTarget(puzzle);
 }
 
 /**

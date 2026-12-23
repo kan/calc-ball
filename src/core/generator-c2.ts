@@ -18,7 +18,7 @@ import {
   bubbleValue,
 } from "./model";
 import { type RandomSource, createWideSeededRandom, shuffled } from "./random";
-import { type Formula, fullPool, openMoves } from "./rules";
+import { type Formula, type Pool, fullPool, openMoves } from "./rules";
 import { clearableTargets, isBoardClearable, takeInTurn } from "./solver";
 import { type TechniqueId, boardSolvableByTechniques } from "./techniques";
 
@@ -43,6 +43,15 @@ export interface SetDrawing {
   target(random: RandomSource): number;
   operators(count: number, target: number, random: RandomSource): Operator[];
   formula(target: number, operator: Operator, random: RandomSource): Formula;
+  /**
+   * The order of a clear that the bubbles come out for; the sets as drawn,
+   * at random, unless given. Undefined turns the candidate down.
+   */
+  order?(
+    pool: Pool,
+    target: number,
+    random: RandomSource,
+  ): readonly Formula[] | undefined;
 }
 
 const C1_DRAWING: SetDrawing = {
@@ -55,7 +64,10 @@ const C1_DRAWING: SetDrawing = {
 const MAX_ATTEMPTS = 5000;
 
 /** Named here for the same reason as c1's (src/core/generator-c1.ts). */
-const C2_TECHNIQUES: readonly TechniqueId[] = ["ONLY_PARTNER", "ONLY_OPERATOR"];
+export const C2_TECHNIQUES: readonly TechniqueId[] = [
+  "ONLY_PARTNER",
+  "ONLY_OPERATOR",
+];
 
 type Candidate = Required<
   Pick<Puzzle, "target" | "numbers" | "operators" | "refill">
@@ -115,7 +127,7 @@ function drawCandidate(
   target: number,
   random: RandomSource,
   drawing: SetDrawing,
-): Candidate {
+): Candidate | undefined {
   const formulas = drawing
     .operators(count, target, random)
     .map((operator) => drawing.formula(target, operator, random));
@@ -127,7 +139,14 @@ function drawCandidate(
       (operator) => formulas.filter((f) => f.operator === operator).length,
     ) as unknown as OperatorCounts,
   };
-  const sets = shuffled(takeInTurn(bubbles, [], formulas)!, random);
+  let sets: readonly Move[];
+  if (drawing.order) {
+    const inOrder = drawing.order(fullPool(bubbles), target, random);
+    if (!inOrder) return undefined;
+    sets = takeInTurn(bubbles, [], inOrder)!;
+  } else {
+    sets = shuffled(takeInTurn(bubbles, [], formulas)!, random);
+  }
   const order = drawOrder(sets, capacity, random);
   return {
     target,
@@ -192,7 +211,7 @@ export function generateRefilling(
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const random = createWideSeededRandom(`${name}:${attempt}:${seed}`);
     const candidate = drawCandidate(kind, target, random, drawing);
-    if (!isSound(kind, candidate)) continue;
+    if (!candidate || !isSound(kind, candidate)) continue;
     return { generatorVersion, difficulty, seed, ...candidate };
   }
   throw new Error(`No ${difficulty} board within ${MAX_ATTEMPTS} attempts.`);

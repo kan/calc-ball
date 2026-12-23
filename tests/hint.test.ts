@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generatePuzzle } from "../src/core/generator";
+import { generatePuzzle, hidesTarget } from "../src/core/generator";
 import {
   type Hint,
   type HintStage,
@@ -81,12 +81,13 @@ describe("hints on a board that can be cleared", () => {
     ["c3", "hard"],
     ["c4", "hard"],
     ["c5", "hard"],
+    ["c6", "hard"],
   ] as const)(
     "clears every %s %s board followed to the end",
     (version, difficulty) => {
       for (let i = 0; i < 60; i += 1) {
         const made = generatePuzzle(`hint-${i}`, difficulty, version);
-        let board = difficulty === "hard" ? reveal(newBoard()) : newBoard();
+        let board = hidesTarget(made) ? reveal(newBoard()) : newBoard();
         while (!isCleared(made, board)) {
           const hint = findHint(made, board)!;
           if (hint.kind !== "technique" && hint.kind !== "solver") {

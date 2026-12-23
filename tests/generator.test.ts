@@ -6,6 +6,7 @@ import {
   boardShapeOf,
   currentGeneratorVersion,
   generatePuzzle,
+  hidesTarget,
   isSupportedGenerator,
 } from "../src/core/generator";
 import { DIFFICULTIES, type Puzzle, hasValidBubbles } from "../src/core/model";
@@ -49,8 +50,8 @@ describe.each(DIFFICULTIES)("%s boards", (difficulty) => {
     }
   });
 
-  // The conditions fit some targets more often than others: were they allowed
-  // to choose the target, the hidden one of 上級 could be guessed.
+  // The conditions fit some targets more often than others, and must not be
+  // what chooses the target.
   it("have every target about as often", () => {
     const version = currentGeneratorVersion(difficulty);
     const { min, max } = boardShapeOf(version, difficulty).targets;
@@ -203,6 +204,38 @@ it("keeps the boards of c5 frozen", () => {
   expect(hash.digest("hex")).toMatchInlineSnapshot(
     `"a5d4bc399b4941b30763db224c2a6c826255ea4a51447a1d573317175c981bf6"`,
   );
+});
+
+it("keeps the boards of c6 frozen", () => {
+  const hash = createHash("sha256");
+  for (let i = 0; i < 100; i += 1) {
+    const puzzle = generatePuzzle(`frozen-${i}`, "hard", "c6");
+    hash.update(canonicalPuzzleDefinition(puzzle));
+  }
+  expect(hash.digest("hex")).toMatchInlineSnapshot(
+    `"438e6614dc99968c5223a74a4d98bb928145b4a5e1c2e9d6f2ae62be0571460e"`,
+  );
+});
+
+it("hides the target of 上級 up to c5, and of nothing else", () => {
+  const hides = (version: string, difficulty: Puzzle["difficulty"]) =>
+    hidesTarget(generatePuzzle("hides", difficulty, version));
+  for (const version of ["c1", "c3", "c4", "c5"]) {
+    expect(hides(version, "hard")).toBe(true);
+  }
+  expect(hides("c6", "hard")).toBe(false);
+  for (const version of ["c1", "c2"]) {
+    expect(hides(version, "easy")).toBe(false);
+    expect(hides(version, "normal")).toBe(false);
+  }
+  expect(hides("c3", "easy")).toBe(false);
+});
+
+it("takes 10 or more away in every subtraction of 上級", () => {
+  for (const { target, numbers, operators } of boards("hard", 150)) {
+    const large = numbers.filter((n) => n >= target + 10).length;
+    expect(large).toBeGreaterThanOrEqual(operators[1]);
+  }
 });
 
 it("knows its versions, and what each makes", () => {
