@@ -12,7 +12,7 @@ import {
 import { DIFFICULTIES, type Puzzle, hasValidBubbles } from "../src/core/model";
 import { canonicalPuzzleDefinition } from "../src/core/puzzle-identity";
 import { fullPool } from "../src/core/rules";
-import { clearableTargets } from "../src/core/solver";
+import { clearableTargets, solve } from "../src/core/solver";
 import {
   boardSolvableByTechniques,
   solvableByTechniques,
@@ -71,18 +71,17 @@ describe.each(DIFFICULTIES)("%s boards", (difficulty) => {
   });
 });
 
-it("makes easy boards with few traps, and the others with many", () => {
+it("keeps the traps of each difficulty within its limits", () => {
+  const limits = { easy: [0, 0.15], normal: [0.25, 1], hard: [0.1, 0.25] };
   for (const puzzle of DIFFICULTIES.flatMap((d) => boards(d, 100))) {
     const { traps, formulas } = measureFirstMoves(puzzle, puzzle.target);
     if (!puzzle.refill) {
       const opening = measureOpening(fullPool(puzzle), puzzle.target);
       expect(opening).toMatchObject({ traps, formulas });
     }
-    if (puzzle.difficulty === "easy") {
-      expect(traps / formulas).toBeLessThanOrEqual(0.15);
-    } else {
-      expect(traps / formulas).toBeGreaterThanOrEqual(0.25);
-    }
+    const [least, most] = limits[puzzle.difficulty];
+    expect(traps / formulas).toBeGreaterThanOrEqual(least);
+    expect(traps / formulas).toBeLessThanOrEqual(most);
   }
 });
 
@@ -217,6 +216,17 @@ it("keeps the boards of c6 frozen", () => {
   );
 });
 
+it("keeps the boards of c7 frozen", () => {
+  const hash = createHash("sha256");
+  for (let i = 0; i < 100; i += 1) {
+    const puzzle = generatePuzzle(`frozen-${i}`, "hard", "c7");
+    hash.update(canonicalPuzzleDefinition(puzzle));
+  }
+  expect(hash.digest("hex")).toMatchInlineSnapshot(
+    `"3f99ea484e0bcf347018aca0a19185e382af507b52ee3beb7e741f6ca0669740"`,
+  );
+});
+
 it("hides the target of 上級 up to c5, and of nothing else", () => {
   const hides = (version: string, difficulty: Puzzle["difficulty"]) =>
     hidesTarget(generatePuzzle("hides", difficulty, version));
@@ -224,6 +234,7 @@ it("hides the target of 上級 up to c5, and of nothing else", () => {
     expect(hides(version, "hard")).toBe(true);
   }
   expect(hides("c6", "hard")).toBe(false);
+  expect(hides("c7", "hard")).toBe(false);
   for (const version of ["c1", "c2"]) {
     expect(hides(version, "easy")).toBe(false);
     expect(hides(version, "normal")).toBe(false);
@@ -231,11 +242,25 @@ it("hides the target of 上級 up to c5, and of nothing else", () => {
   expect(hides("c3", "easy")).toBe(false);
 });
 
-it("takes 10 or more away in every subtraction of 上級", () => {
-  for (const { target, numbers, operators } of boards("hard", 150)) {
+it("takes 10 or more away in every subtraction of c6", () => {
+  for (let i = 0; i < 150; i += 1) {
+    const made = generatePuzzle(`board-${i}`, "hard", "c6");
+    const { target, numbers, operators } = made;
     const large = numbers.filter((n) => n >= target + 10).length;
     expect(large).toBeGreaterThanOrEqual(operators[1]);
   }
+});
+
+it("takes 10 or more away in about half the subtractions of c7", () => {
+  const taken = Array.from({ length: 150 }, (_, i) =>
+    generatePuzzle(`board-${i}`, "hard", "c7"),
+  )
+    .flatMap((puzzle) => solve(fullPool(puzzle), puzzle.target)!)
+    .filter(({ operator }) => operator === "−")
+    .map(({ small }) => small);
+  const large = taken.filter((small) => small >= 10).length;
+  expect(large / taken.length).toBeGreaterThan(0.4);
+  expect(large / taken.length).toBeLessThan(0.6);
 });
 
 it("knows its versions, and what each makes", () => {

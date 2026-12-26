@@ -4,6 +4,7 @@ import { C3, C3_KINDS, generateC3 } from "./generator-c3";
 import { C4, C4_KIND, C4_TARGETS, generateC4 } from "./generator-c4";
 import { C5, generateC5 } from "./generator-c5";
 import { C6, C6_KIND, generateC6 } from "./generator-c6";
+import { C7, C7_KIND, generateC7 } from "./generator-c7";
 import { type Difficulty, type Puzzle, type TargetRange } from "./model";
 
 /**
@@ -13,7 +14,7 @@ import { type Difficulty, type Puzzle, type TargetRange } from "./model";
 const CURRENT_VERSIONS: Readonly<Record<Difficulty, string>> = {
   easy: C3,
   normal: C2,
-  hard: C6,
+  hard: C7,
 };
 
 export function currentGeneratorVersion(difficulty: Difficulty): string {
@@ -88,6 +89,11 @@ const c6: VersionedGenerator = {
   generate: generateC6,
 };
 
+const c7: VersionedGenerator = {
+  shape: { ...C7_KIND, targets: C4_TARGETS },
+  generate: generateC7,
+};
+
 /**
  * Every released version stays here, frozen (DESIGN.md chapter 14), with the
  * difficulties it makes.
@@ -102,6 +108,7 @@ const GENERATORS = new Map<
   [C4, { hard: c4 }],
   [C5, { hard: c5 }],
   [C6, { hard: c6 }],
+  [C7, { hard: c7 }],
 ]);
 
 /** Whether the version makes boards of the difficulty. */

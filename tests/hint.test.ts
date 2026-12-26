@@ -82,6 +82,7 @@ describe("hints on a board that can be cleared", () => {
     ["c4", "hard"],
     ["c5", "hard"],
     ["c6", "hard"],
+    ["c7", "hard"],
   ] as const)(
     "clears every %s %s board followed to the end",
     (version, difficulty) => {

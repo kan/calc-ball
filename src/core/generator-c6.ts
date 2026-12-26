@@ -26,9 +26,9 @@ export const C6_KIND: RefillingKind = { ...C4_KIND, sets: 30 };
  * do not find them all. Bubbles that come out for it leave every board to
  * the techniques. For a random order that is rare with this many sets: for
  * the target 12, one candidate in 70 passed, and making a board took up to
- * a second.
+ * a second. c7 uses it too.
  */
-function decidedOrder(
+export function decidedOrder(
   pool: Pool,
   target: number,
   random: RandomSource,
