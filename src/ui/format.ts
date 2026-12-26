@@ -9,6 +9,11 @@ export function formatSeconds(total: number): string {
     : `${minutes}:${rest}`;
 }
 
+/** A score as `4,000`; `—` for a play without one. */
+export function formatScore(score: number | undefined): string {
+  return score === undefined ? "—" : score.toLocaleString("ja-JP");
+}
+
 /** A play's date: month, day and time, with the year only when not this year. */
 export function formatPlayDate(epochMs: number, now = Date.now()): string {
   const date = new Date(epochMs);

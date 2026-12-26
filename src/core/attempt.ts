@@ -15,6 +15,11 @@ export interface Attempt {
   readonly maxHintStage: 0 | HintStage;
   readonly undoCount: number;
   readonly resetCount: number;
+  /**
+   * 計算ミス: formulas that did not make the target. Undefined for an attempt
+   * from before they were counted, which stays so and gets no score.
+   */
+  readonly missCount?: number;
 }
 
 export function newAttempt(playId: string, startedAt: number): Attempt {
@@ -25,7 +30,15 @@ export function newAttempt(playId: string, startedAt: number): Attempt {
     maxHintStage: 0,
     undoCount: 0,
     resetCount: 0,
+    missCount: 0,
   };
+}
+
+export function withMiss(attempt: Attempt): Attempt {
+  const { missCount } = attempt;
+  return missCount === undefined
+    ? attempt
+    : { ...attempt, missCount: missCount + 1 };
 }
 
 /** Records a hint stage; a later stage of the same hint is not a new hint. */
@@ -57,7 +70,9 @@ export function parseAttempt(
 ): Attempt | undefined {
   const { playId, startedAt, hintsUsed, maxHintStage, undoCount, resetCount } =
     value;
+  const { missCount } = value;
   if (
+    (missCount !== undefined && !isCount(missCount)) ||
     !isPlayId(playId) ||
     !isCount(startedAt) ||
     !isCount(hintsUsed) ||
@@ -76,5 +91,6 @@ export function parseAttempt(
     maxHintStage: maxHintStage as Attempt["maxHintStage"],
     undoCount,
     resetCount,
+    ...(missCount !== undefined && { missCount }),
   };
 }

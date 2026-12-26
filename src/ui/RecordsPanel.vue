@@ -3,7 +3,8 @@
 import { computed, ref } from "vue";
 import { DIFFICULTIES, type Difficulty } from "../core/model";
 import { type ResultHistory, recentPlays, summarize } from "../core/results";
-import { formatPlayDate, formatSeconds } from "./format";
+import { scoreOf } from "../core/score";
+import { formatPlayDate, formatScore, formatSeconds } from "./format";
 import { DIFFICULTY_LABELS } from "./labels";
 
 /** How many of the latest plays are listed. */
@@ -52,6 +53,10 @@ function average(value: number | undefined, format: (n: number) => string) {
         <dd>{{ summary.clears }}</dd>
       </div>
       <div>
+        <dt>最高スコア</dt>
+        <dd>{{ formatScore(summary.bestScore) }}</dd>
+      </div>
+      <div>
         <dt>最短時間</dt>
         <dd>
           {{ average(summary.fastest?.elapsedSeconds, formatSeconds) }}
@@ -74,7 +79,13 @@ function average(value: number | undefined, format: (n: number) => string) {
         <span class="when">{{ formatPlayDate(play.startedAt) }}</span>
         <template v-if="play.status === 'completed'">
           <strong>{{ formatSeconds(play.elapsedSeconds) }}</strong>
+          <span v-if="scoreOf(play) !== undefined">
+            {{ formatScore(scoreOf(play)) }} 点
+          </span>
           <span class="soft">ヒント {{ play.hintsUsed }}</span>
+          <span v-if="play.missCount !== undefined" class="soft">
+            ミス {{ play.missCount }}
+          </span>
           <span v-if="play.revealed" class="soft">答えを見た</span>
         </template>
         <span v-else class="soft">

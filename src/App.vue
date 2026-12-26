@@ -16,6 +16,7 @@ import {
 import { type DifficultyChoice, pickDifficulty } from "./core/choice";
 import { boardShapeOf, hidesTarget } from "./core/generator";
 import { REFILL_SIZE } from "./core/model";
+import { scoreOf } from "./core/score";
 import { type SeedCode } from "./core/seed-code";
 import { rememberTutorial, shouldShowTutorial } from "./core/tutorial";
 import BubbleBoard from "./ui/BubbleBoard.vue";
@@ -384,6 +385,13 @@ onBeforeUnmount(() => {
             :elapsed-seconds="play.elapsedSeconds.value"
             :hints-used="play.attempt.value.hintsUsed"
             :undo-count="play.attempt.value.undoCount"
+            :miss-count="play.attempt.value.missCount"
+            :score="
+              scoreOf({
+                ...play.attempt.value,
+                elapsedSeconds: play.elapsedSeconds.value,
+              })
+            "
             :busy="loading"
             @next="startChosen"
             @choose="openMenu('new')"

@@ -922,6 +922,21 @@ button.plain,
   font-size: 1.4rem;
 }
 
+.clear-score {
+  line-height: 1.1;
+}
+
+.clear-score strong {
+  font-size: 1.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* All four in one row on the narrowest phones, to keep the buttons in view. */
+.clear-card .stats {
+  grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+  gap: 4px;
+}
+
 .clear-actions {
   display: flex;
   flex-wrap: wrap;

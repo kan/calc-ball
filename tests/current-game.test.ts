@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newAttempt } from "../src/core/attempt";
+import { newAttempt, withMiss } from "../src/core/attempt";
 import {
   CURRENT_GAME_KEY,
   type CurrentGame,
@@ -74,6 +74,14 @@ describe("the saved game (DATA_CONTRACT.md)", () => {
     expect(roundTrip(saved)).toEqual(saved);
   });
 
+  it("reads a game from before misses were counted, and leaves it so", () => {
+    const { missCount: _, ...old } = serializeGame(game(take(2)), 0);
+    const attempt = parseGame(JSON.parse(JSON.stringify(old)))!.attempt;
+    expect(attempt).not.toHaveProperty("missCount");
+    expect(withMiss(attempt)).toEqual(attempt);
+    expect(withMiss(withMiss(newAttempt(PLAY_ID, 0))).missCount).toBe(2);
+  });
+
   it("saves a running clock as waiting on READY", () => {
     const running: CurrentGame = {
       ...game(take(1)),
@@ -109,6 +117,7 @@ describe("the saved game (DATA_CONTRACT.md)", () => {
     ["a provisional target there", (s) => (s.provisionalTarget = 10)],
     ["a bad play id", (s) => (s.playId = "me")],
     ["a stage without a hint", (s) => (s.maxHintStage = 1)],
+    ["misses that are no count", (s) => (s.missCount = -1)],
   ])("refuses %s", (_, spoil) => {
     expect(parseGame(good())).toBeDefined();
     const saved = good();

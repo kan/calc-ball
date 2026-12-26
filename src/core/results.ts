@@ -1,12 +1,12 @@
 /**
  * The clear history kept on the device (DESIGN.md 15.1, docs/DATA_CONTRACT.md
- * 「ローカル保存」) and the records made from it. There is no score yet: its
- * `K` is undecided (DESIGN.md chapter 17), and it can be worked out later
- * from the time and the hints kept here.
+ * 「ローカル保存」) and the records made from it. Scores are not kept: they are
+ * worked out from the rest (src/core/score.ts).
  */
 import { type Attempt, isCount, isPlayId, parseAttempt } from "./attempt";
 import { currentGeneratorVersion } from "./generator";
 import { type Difficulty, type Move } from "./model";
+import { scoreOf } from "./score";
 import { encodeSeedCode, parseSavedSeedCode } from "./seed-code";
 import {
   type KeyValueStorage,
@@ -116,6 +116,8 @@ export interface RecordSummary {
   readonly averageHints?: number;
   /** The fastest clear, leaving out those that looked at the answer. */
   readonly fastest?: CompletedPlay;
+  /** The highest score, leaving out the same ones. */
+  readonly bestScore?: number;
 }
 
 function matching(
@@ -142,18 +144,21 @@ export function summarize(
     alike.length === 0
       ? undefined
       : alike.reduce((sum, play) => sum + value(play), 0) / alike.length;
+  const honest = alike.filter((play) => !play.revealed);
+  const scores = honest
+    .map(scoreOf)
+    .filter((score): score is number => score !== undefined);
   return {
     plays: plays.length,
     clears: clears.length,
     averageSeconds: average((play) => play.elapsedSeconds),
     averageHints: average((play) => play.hintsUsed),
-    fastest: alike
-      .filter((play) => !play.revealed)
-      .reduce<CompletedPlay | undefined>(
-        (best, play) =>
-          !best || play.elapsedSeconds < best.elapsedSeconds ? play : best,
-        undefined,
-      ),
+    fastest: honest.reduce<CompletedPlay | undefined>(
+      (best, play) =>
+        !best || play.elapsedSeconds < best.elapsedSeconds ? play : best,
+      undefined,
+    ),
+    bestScore: scores.length > 0 ? Math.max(...scores) : undefined,
   };
 }
 

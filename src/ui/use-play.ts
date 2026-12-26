@@ -4,7 +4,12 @@
  * calls the core and saves.
  */
 import { type Ref, computed, onScopeDispose, ref, shallowRef } from "vue";
-import { type Attempt, newAttempt, withHintStage } from "../core/attempt";
+import {
+  type Attempt,
+  newAttempt,
+  withHintStage,
+  withMiss,
+} from "../core/attempt";
 import {
   type CurrentGame,
   loadCurrentGame,
@@ -158,6 +163,10 @@ export function usePlay(settings: Ref<Settings>) {
     puzzle,
     judge: (move) => Play.judge(puzzle.value!, board.value, move),
     accept: (move) => takeOff(move),
+    miss: () => {
+      attempt.value = withMiss(attempt.value!);
+      save();
+    },
     feedback: (kind) => giveFeedback(kind, settings.value),
   });
 

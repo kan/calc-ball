@@ -3,7 +3,7 @@
 import { onMounted, ref } from "vue";
 import { OPERATORS } from "../core/model";
 import UiIcon from "./UiIcon.vue";
-import { formatSeconds } from "./format";
+import { formatScore, formatSeconds } from "./format";
 import { BALL_PALETTE, ballStyle } from "./number-colors";
 import { prefersReducedMotion } from "./reduced-motion";
 
@@ -16,6 +16,9 @@ defineProps<{
   elapsedSeconds: number;
   hintsUsed: number;
   undoCount: number;
+  /** This and the score are undefined for a play begun before they were. */
+  missCount?: number;
+  score?: number;
   busy: boolean;
 }>();
 
@@ -55,6 +58,9 @@ const confetti = prefersReducedMotion()
         答えは <strong>{{ target }}</strong>
         <small v-if="revealed">（答えを見ました）</small>
       </p>
+      <p v-if="score !== undefined" class="clear-score">
+        スコア <strong>{{ formatScore(score) }}</strong>
+      </p>
       <dl class="stats">
         <div>
           <dt>{{ title }}</dt>
@@ -64,8 +70,12 @@ const confetti = prefersReducedMotion()
           <dt>ヒント</dt>
           <dd>{{ hintsUsed }}</dd>
         </div>
+        <div v-if="missCount !== undefined">
+          <dt>計算ミス</dt>
+          <dd>{{ missCount }}</dd>
+        </div>
         <div>
-          <dt>戻した回数</dt>
+          <dt>戻した数</dt>
           <dd>{{ undoCount }}</dd>
         </div>
       </dl>

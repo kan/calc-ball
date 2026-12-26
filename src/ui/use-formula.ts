@@ -28,6 +28,8 @@ export interface FormulaOptions {
   judge(move: Move): Judgement;
   /** A right formula: takes the set off. */
   accept(move: Move): void;
+  /** A wrong formula, where misses count. */
+  miss?(): void;
   feedback(kind: FeedbackKind): void;
 }
 
@@ -78,6 +80,7 @@ export function useFormula(options: FormulaOptions) {
       judged.value = { move, ...judgement };
     } else {
       judged.value = { move, ...judgement };
+      options.miss?.();
       if (judgement.answer === undefined) say("割り切れません");
       options.feedback("miss");
     }

@@ -84,6 +84,28 @@ describe("the history", () => {
     ]);
   });
 
+  it("finds the best score, not always that of the fastest", () => {
+    const clear = (n: number, elapsedSeconds: number, missCount?: number) =>
+      finishPlay(
+        emptyHistory(id(0)),
+        played,
+        { ...newAttempt(id(n), n), missCount },
+        { revealed: false, completedAt: n + 1, elapsedSeconds, moves },
+      ).plays[0];
+    const old = clear(1, 20);
+    const history = (...plays: ResultHistory["plays"]) => ({
+      ...emptyHistory(id(0)),
+      plays,
+    });
+    expect(summarize(history(old), "easy").bestScore).toBeUndefined();
+    const summary = summarize(
+      history(old, clear(2, 30, 4), clear(3, 40, 0)),
+      "easy",
+    );
+    expect(summary.fastest?.playId).toBe(id(1));
+    expect(summary.bestScore).toBe(10_000);
+  });
+
   it("compares times only among the boards made now", () => {
     const short = {
       ...played,
