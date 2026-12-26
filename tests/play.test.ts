@@ -12,6 +12,7 @@ import {
   remaining,
   restart,
   reveal,
+  setsSinceMistake,
   undo,
   waiting,
 } from "../src/core/play";
@@ -79,6 +80,25 @@ describe("stuck and dead boards (DESIGN.md 6.1, 6.2)", () => {
     expect(isDead(wide, board)).toBe(true);
     // 13 − 3 can still be made.
     expect(isStuck(wide, board)).toBe(false);
+  });
+
+  it("counts the sets back to the mistake, and keeps those before it", () => {
+    // 8 + 2, 5 × 2, 15 − 5 and 13 − 3 clear it.
+    const wide = handMade(10, [8, 2, 5, 2, 15, 5, 13, 3], [1, 2, 1, 0]);
+    const late = played(wide, [
+      [13, "−", 3],
+      [5, "+", 5],
+    ]);
+    expect(setsSinceMistake(wide, late)).toBe(1);
+    const early = played(wide, [
+      [5, "+", 5],
+      [13, "−", 3],
+    ]);
+    expect(isStuck(wide, early)).toBe(true);
+    expect(setsSinceMistake(wide, early)).toBe(2);
+    expect(isDead(wide, undo(early, 2))).toBe(false);
+    // The order alone was the mistake.
+    expect(setsSinceMistake(LATE, played(LATE, [[13, "−", 3]]))).toBe(1);
   });
 
   it("calls neither a cleared board nor the start so", () => {

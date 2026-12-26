@@ -355,6 +355,7 @@ onBeforeUnmount(() => {
           :provisional="play.targetHidden.value"
           :queued="play.queue.value.length > 0"
           @undo="play.undo"
+          @undo-mistake="play.undoMistake"
           @restart="play.targetHidden.value ? play.restart() : requestRestart()"
           @reveal="play.reveal"
         />

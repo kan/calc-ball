@@ -337,6 +337,14 @@ export function usePlay(settings: Ref<Settings>) {
     setBoard(Play.undo(board.value));
   }
 
+  /** 間違えた所まで戻す (DESIGN.md 6.1): one operation, not a hint. */
+  function undoMistake(): void {
+    if (!canUndo.value || !stuck.value) return;
+    count("undoCount");
+    const sets = Play.setsSinceMistake(puzzle.value!, board.value);
+    setBoard(Play.undo(board.value, sets));
+  }
+
   function redo(): void {
     if (canRedo.value) advance(Play.redo(board.value));
   }
@@ -434,6 +442,7 @@ export function usePlay(settings: Ref<Settings>) {
     begin,
     startNew,
     undo,
+    undoMistake,
     redo,
     restart,
     reveal,

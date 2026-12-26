@@ -15,7 +15,12 @@ defineProps<{
   queued: boolean;
 }>();
 
-const emit = defineEmits<{ undo: []; restart: []; reveal: [] }>();
+const emit = defineEmits<{
+  undo: [];
+  undoMistake: [];
+  restart: [];
+  reveal: [];
+}>();
 </script>
 
 <template>
@@ -34,9 +39,10 @@ const emit = defineEmits<{ undo: []; restart: []; reveal: [] }>();
       <button type="button" @click="emit('reveal')">答えを見る</button>
     </div>
     <div v-else class="stuck-actions">
-      <button type="button" class="primary" @click="emit('undo')">
-        元に戻す
+      <button type="button" class="primary" @click="emit('undoMistake')">
+        間違えた所まで戻す
       </button>
+      <button type="button" @click="emit('undo')">1 組戻す</button>
       <button type="button" @click="emit('restart')">最初から</button>
     </div>
   </section>

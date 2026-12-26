@@ -18,6 +18,7 @@ import {
   isCleared,
   open,
   remaining,
+  setsSinceMistake,
   takeOff,
   undo,
 } from "./play";
@@ -153,16 +154,12 @@ function deduceHint(
 }
 
 function deadHint(puzzle: Puzzle, board: PlayBoard, target: number): Hint {
-  for (let count = 1; count < board.moves.length; count += 1) {
-    if (isBoardClearable(puzzle, undo(board, count).moves, target)) {
-      return { kind: "dead", undoCount: count, wrongTarget: false };
-    }
-  }
+  const undoCount = setsSinceMistake(puzzle, board);
   return {
     kind: "dead",
-    undoCount: board.moves.length,
+    undoCount,
     // The start can always be cleared, with the true target.
-    wrongTarget: target !== puzzle.target,
+    wrongTarget: undoCount === board.moves.length && target !== puzzle.target,
   };
 }
 

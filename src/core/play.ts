@@ -106,11 +106,25 @@ export function isStuck(puzzle: Puzzle, board: PlayBoard): boolean {
 
 /**
  * dead board: it can no longer be cleared with the target aimed at, though
- * formulas may be left (DESIGN.md 6.2). Only a hint may tell the player.
+ * formulas may be left (DESIGN.md 6.2). Only a hint may tell the player
+ * before the board is stuck.
  */
 export function isDead(puzzle: Puzzle, board: PlayBoard): boolean {
   const target = aimedTarget(puzzle, board);
   return target !== undefined && !isBoardClearable(puzzle, board.moves, target);
+}
+
+/**
+ * On a dead board, how many sets to put back until it can be cleared again:
+ * the last of them is the mistake. All of them where the target aimed at is
+ * wrong.
+ */
+export function setsSinceMistake(puzzle: Puzzle, board: PlayBoard): number {
+  let count = 1;
+  while (count < board.moves.length && isDead(puzzle, undo(board, count))) {
+    count += 1;
+  }
+  return count;
 }
 
 // --- changes ----------------------------------------------------------------
