@@ -23,22 +23,22 @@
     "measure": "tsx scripts/measure-generator.ts"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.2.0",
-    "@cloudflare/vitest-plugin": "^1.13.0",
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@cloudflare/vitest-plugin": "^1.13.2",
     "@types/node": "^26.6.11",
-    "@vitejs/plugin-vue": "^6.1.1",
-    "cf": "^1.2.0",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "cf": "^1.4.0",
     "prettier": "^3.10.2",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "vite": "^8.4.2",
+    "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
-    "vue-tsc": "^3.4.1"
+    "vue-tsc": "^3.4.4"
   },
   "dependencies": {
     "kan-game": "github:kan/game#semver:^1.1.0",
-    "vue": "^3.5.47"
+    "vue": "^3.5.48"
   },
   "overrides": {
     "workbox-build": {
